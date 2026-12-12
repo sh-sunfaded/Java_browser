@@ -1,0 +1,4 @@
+addOne 前: 10
+addOne 後: 10
+addOneAll 前: [10, 20, 30, 40, 50]
+addOneAll 後: [11, 21, 31, 41, 51]

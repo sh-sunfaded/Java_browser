@@ -1,0 +1,3 @@
+- `String` は不変 (イミュータブル) です。`s.toUpperCase()` は新しい文字列を返し、`s` 自体は変わりません。
+- `StringBuilder` は内容を変更できる文字列で、`append` / `insert` / `reverse` などは自分自身を書き換えて自分自身を返します。
+- `StringBuilder` と `String` の内容比較には `toString()` してから `equals` を使います (`StringBuilder` 同士の `equals` は内容を比較しません)。

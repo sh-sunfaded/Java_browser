@@ -1,0 +1,4 @@
+addOne 前: 1
+addOne 後: 1
+addOneAll 前: [1, 2, 3]
+addOneAll 後: [2, 3, 4]

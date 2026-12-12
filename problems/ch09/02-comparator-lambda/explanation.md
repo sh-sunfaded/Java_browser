@@ -1,0 +1,2 @@
+- `list.sort` の引数は関数型インタフェース `Comparator<String>` です。抽象メソッド `int compare(T a, T b)` をラムダ式で実装しています。
+- `Comparator.comparing(String::length).thenComparing(Comparator.naturalOrder())` のように書くこともできます。

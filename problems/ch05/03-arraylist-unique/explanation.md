@@ -1,0 +1,4 @@
+- `ArrayList<String>` の `<String>` がジェネリックスで、格納できる型を指定します。
+- 右辺の `new ArrayList<>()` の `<>` はダイヤモンド演算子で、型を左辺から推論します。
+- `contains` は内部で `equals` を使って比較します。
+- `String.join(", ", words)` を使うと連結をもっと短く書けます。
