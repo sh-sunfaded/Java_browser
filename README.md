@@ -23,6 +23,24 @@ sbt "server/run --port 9000 --problems problems"
 
 > サーバは `127.0.0.1` だけで待ち受けます。入力されたコードをそのまま実行するため、外部に公開しないでください。
 
+## 配布版 (.exe / .sh)
+
+sbt なしで動かせる配布物を作れます。必要なのは JDK 17 以上だけです。
+
+```sh
+bash scripts/build-dist.sh   # sbt と Go が必要。dist/ に出力
+```
+
+| ファイル | 起動方法 |
+| --- | --- |
+| `dist/java-browser-<版>-windows.zip` | 展開して `java-browser.exe` をダブルクリック |
+| `dist/java-browser-<版>-linux.tar.gz` | 展開して `./start.sh` (macOS でも可) |
+
+どちらも JDK を `JAVA_HOME` → `PATH` の順に探し、JDK 17 以上でコンパイラを含むことを確認して起動します。
+使用中のポートは避けて次の空きポートを使い、ブラウザを自動で開きます (`--port 9000`、`--no-browser` で変更)。
+`.exe` は `launcher/` (Go) をクロスコンパイルしたもので、署名はしていません (Windows の SmartScreen が警告を出すことがあります)。
+実行可能 JAR だけが欲しい場合は `sbt server/assembly` (出力: `server/target/scala-3.3.7/java-browser.jar`)。
+
 ## 使い方
 
 画面構成は、オンラインのプログラミング学習・スキルチェックで一般的なレイアウト (左に問題文、右にエディタと実行欄) にしています。
