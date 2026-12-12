@@ -22,7 +22,7 @@ object Main:
       headerTag(
         cls := "topbar",
         a(cls := "brand", href := "#/", "Java 問題集"),
-        span(cls := "subtitle", "ブラウザで書いて、ローカルでコンパイル・実行"),
+        span(cls := "subtitle", "ブラウザで書いて、このパソコンの JDK でコンパイル・実行"),
         span(
           cls := "progress",
           child.text <-- Store.solved.signal.combineWith(HomePage.total.signal).map { (s, t) =>
