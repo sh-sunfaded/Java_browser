@@ -25,7 +25,9 @@ const minJava = 17
 func main() {
 	port := flag.Int("port", 8080, "待ち受けポート (使用中なら次の空きポートを探す)")
 	noBrowser := flag.Bool("no-browser", false, "ブラウザを自動で開かない")
+	checkOnly := flag.Bool("check-java", false, "使える JDK があるかだけを確認して終了する (あれば 0、なければ 1)")
 	flag.Parse()
+	quiet = *checkOnly
 
 	prepareConsole()
 
@@ -42,11 +44,15 @@ func main() {
 		}
 	}
 
-	java := findJava()
+	java := findJava(base)
 	if java == "" {
 		fail("Java (JDK %d 以上) が見つかりません。\nJDK をインストールするか、環境変数 JAVA_HOME を設定してください。", minJava)
 	}
 	checkJDK(java)
+	if *checkOnly {
+		fmt.Println(java)
+		return
+	}
 
 	p := freePort(*port)
 	if p != *port {
@@ -89,15 +95,17 @@ func main() {
 	}
 }
 
-// findJava は JAVA_HOME、PATH の順に java を探す。
-func findJava() string {
+// findJava は、同梱の jdk フォルダ、JAVA_HOME、PATH の順に java を探す。
+func findJava(base string) string {
 	name := "java"
 	if runtime.GOOS == "windows" {
 		name = "java.exe"
 	}
+	if c := filepath.Join(base, "jdk", "bin", name); fileExists(c) {
+		return c
+	}
 	if home := os.Getenv("JAVA_HOME"); home != "" {
-		c := filepath.Join(home, "bin", name)
-		if _, err := os.Stat(c); err == nil {
+		if c := filepath.Join(home, "bin", name); fileExists(c) {
 			return c
 		}
 	}
@@ -105,6 +113,11 @@ func findJava() string {
 		return c
 	}
 	return ""
+}
+
+func fileExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
 }
 
 var specVersion = regexp.MustCompile(`java\.specification\.version = (\d+)`)
@@ -167,9 +180,15 @@ func openBrowser(url string) {
 	_ = cmd.Start()
 }
 
+// quiet のときは Enter を待たずに終了する (--check-java 用)。
+var quiet bool
+
 // fail はエラーを表示し、ダブルクリック起動でも読めるよう Enter を待ってから終了する。
 func fail(format string, a ...any) {
 	fmt.Fprintf(os.Stderr, "\nエラー: "+format+"\n", a...)
+	if quiet {
+		os.Exit(1)
+	}
 	fmt.Fprint(os.Stderr, "\nEnter キーを押すと閉じます。")
 	_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
 	os.Exit(1)

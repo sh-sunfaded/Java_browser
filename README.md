@@ -33,12 +33,14 @@ bash scripts/build-dist.sh   # sbt と Go が必要。dist/ に出力
 
 | ファイル | 起動方法 |
 | --- | --- |
-| `dist/java-browser-<版>-windows.zip` | 展開して `java-browser.exe` をダブルクリック |
+| `dist/java-browser-<版>-windows-setup.exe` | **インストーラー**。実行すると導入でき、JDK 17 以上が無ければ Eclipse Temurin JDK 17 をダウンロードして、アプリ専用に導入する |
+| `dist/java-browser-<版>-windows.zip` | インストール不要版。展開して `java-browser.exe` をダブルクリック (JDK は別途必要) |
 | `dist/java-browser-<版>-linux.tar.gz` | 展開して `./start.sh` (macOS でも可) |
 
-どちらも JDK を `JAVA_HOME` → `PATH` の順に探し、JDK 17 以上でコンパイラを含むことを確認して起動します。
+どれも JDK を (アプリ内の `jdk\` →) `JAVA_HOME` → `PATH` の順に探し、JDK 17 以上でコンパイラを含むことを確認して起動します。
 使用中のポートは避けて次の空きポートを使い、ブラウザを自動で開きます (`--port 9000`、`--no-browser` で変更)。
-`.exe` は `launcher/` (Go) をクロスコンパイルしたもので、署名はしていません (Windows の SmartScreen が警告を出すことがあります)。
+インストーラーは管理者権限なしで `%LOCALAPPDATA%\Programs\JavaMondaishu` に入り、スタートメニューとデスクトップにショートカットを作ります (アンインストーラー付き。`/S` でサイレント導入、JDK が無ければ自動で取得)。JDK の取得は `installer/install-jdk.ps1` が Adoptium から行い、チェックサムを検証します。
+`.exe` は `launcher/` (Go) を、インストーラーは `installer/` (NSIS) をビルドしたもので、署名はしていません (Windows の SmartScreen が警告を出すことがあります)。
 実行可能 JAR だけが欲しい場合は `sbt server/assembly` (出力: `server/target/scala-3.3.7/java-browser.jar`)。
 
 ## 使い方

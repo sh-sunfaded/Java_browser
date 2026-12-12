@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 配布物 (Windows 用 .zip / Linux 用 .tar.gz) を dist/ に作る。
-# 必要: sbt, JDK 17+, Go 1.21+ (Windows 用 .exe のクロスコンパイルに使う)
+# 必要: sbt, JDK 17+, Go 1.21+ (Windows 用 .exe のクロスコンパイル), NSIS (makensis, インストーラー用)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -33,5 +33,11 @@ W="$OUT/$NAME-windows"; stage "$W"
 (cd "$OUT" && rm -f "$NAME-windows.zip" && python3 -c "
 import shutil,sys; shutil.make_archive('$NAME-windows','zip','.','$(basename "$W")')")
 
+echo "==> Windows 用インストーラー (setup.exe, JDK が無ければ導入する)"
+command -v makensis >/dev/null 2>&1 || { echo "makensis (NSIS) が必要です: apt install nsis" >&2; exit 1; }
+cp installer/install-jdk.ps1 "$W/install-jdk.ps1"
+makensis -V2 -INPUTCHARSET UTF8 -DVERSION="$VERSION" -DSRC="$PWD/$W" -DOUT="$PWD/$OUT/$NAME-windows-setup.exe" installer/installer.nsi
+rm "$W/install-jdk.ps1"
+
 echo "==> できあがり"
-ls -lh "$OUT"/*.tar.gz "$OUT"/*.zip
+ls -lh "$OUT"/*.tar.gz "$OUT"/*.zip "$OUT"/*-setup.exe
