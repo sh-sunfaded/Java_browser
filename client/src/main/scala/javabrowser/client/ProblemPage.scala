@@ -385,7 +385,7 @@ object ProblemPage:
             tbody(r.cases.map { c =>
               tr(
                 td(s"ケース ${c.test.name}"),
-                td(span(cls := (if c.passed then "judge ok" else "judge ng"), if c.passed then "✔ 正解" else s"✘ ${reason(c)}")),
+                td(span(cls := (if c.passed then "judge ok" else "judge ng"), if c.passed then "〇 正解" else s"✕ ${reason(c)}")),
                 td(cls := "num", s"${c.execution.millis} ms")
               )
             })
@@ -476,8 +476,8 @@ object ProblemPage:
       expected match
         case Some(t) if !e.timedOut =>
           val n = t.name.toIntOption.map(_.toString).getOrElse(t.name)
-          if OutputCompare.matches(t.expected, e.stdout) then div(cls := "match ok", s"✔ 出力例${n}と一致しました")
-          else div(cls := "match ng", s"✘ 出力例${n}と違います", diffTable(t.expected, e.stdout))
+          if OutputCompare.matches(t.expected, e.stdout) then div(cls := "match ok", s"〇 出力例${n}と一致しました")
+          else div(cls := "match ng", s"✕ 出力例${n}と違います", diffTable(t.expected, e.stdout))
         case _ => emptyNode,
       stderrView(e, rt)
     )
@@ -518,7 +518,7 @@ object ProblemPage:
           val av = a.lift(i)
           tr(
             cls("diff-ng") := ev != av,
-            td(cls := "ln-col", (i + 1).toString, if ev != av then " ✘" else ""),
+            td(cls := "ln-col", (i + 1).toString, if ev != av then " ✕" else ""),
             td(ev.map(visible).getOrElse("(行なし)")),
             td(av.map(visible).getOrElse("(行なし)"))
           )
