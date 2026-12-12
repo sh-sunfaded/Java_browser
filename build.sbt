@@ -61,7 +61,18 @@ lazy val server = project
     run / connectInput := true,
     Test / fork := true,
     Test / baseDirectory := (ThisBuild / baseDirectory).value,
-    Compile / mainClass := Some("javabrowser.server.Main")
+    Compile / mainClass := Some("javabrowser.server.Main"),
+    // 配布用の実行可能 JAR (`sbt server/assembly`)
+    assembly / assemblyJarName := "java-browser.jar",
+    assembly / mainClass := Some("javabrowser.server.Main"),
+    assembly / assemblyMergeStrategy := {
+      case PathList("META-INF", "MANIFEST.MF")                    => MergeStrategy.discard
+      case PathList("META-INF", xs @ _*) if xs.lastOption.exists(n => n.endsWith(".SF") || n.endsWith(".DSA") || n.endsWith(".RSA")) => MergeStrategy.discard
+      case "module-info.class"                                    => MergeStrategy.discard
+      case PathList("META-INF", "versions", _*)                   => MergeStrategy.first
+      case _                                                      => MergeStrategy.first
+    },
+    assembly / test := {}
   )
 
 lazy val root = project
