@@ -70,9 +70,9 @@ object HomePage:
       div(
         cls := "legend",
         span("難易度: "),
-        span(cls := "level", "★"), " 入門　",
-        span(cls := "level", "★★"), " 基本　",
-        span(cls := "level", "★★★"), " 応用　　",
+        span(cls := "rank rank-1", "入門"), " ",
+        span(cls := "rank rank-2", "基本"), " ",
+        span(cls := "rank rank-3", "応用"), "　　",
         span("状態: "),
         statusBadge(ProblemStatus.NotStarted), " ", statusBadge(ProblemStatus.Attempted), " ", statusBadge(ProblemStatus.Solved)
       )
@@ -107,7 +107,7 @@ object HomePage:
               href := Main.problemHref(p.id),
               span(cls := "pid", s"${c.number}-${i + 1}"),
               span(cls := "ptitle", p.title),
-              span(cls := "level", title := levelLabel(p.level), "★" * p.level),
+              span(cls := s"rank rank-${p.level}", levelLabel(p.level)),
               child <-- Store.statuses.map(f => statusBadge(f(p.id))),
               span(cls := "go", "›")
             )

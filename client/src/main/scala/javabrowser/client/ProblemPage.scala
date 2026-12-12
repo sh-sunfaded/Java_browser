@@ -3,24 +3,30 @@ package javabrowser.client
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import scala.concurrent.ExecutionContext.Implicits.global
-import scala.concurrent.Future
 import scala.util.{Failure, Success}
 
 import javabrowser.shared.*
 
-/** 問題画面: 左に問題文 (タブ切り替え)、右にエディタ・入力・結果 */
+/** 問題画面。
+  *
+  * 左: 問題文と入力例・出力例 / 右: エディタ、入力例を選んで「実行」する欄、「提出」ボタン。
+  * 提出すると確認ダイアログの後、全テストケースの採点結果を一覧で表示する。
+  */
 object ProblemPage:
 
-  /** 結果パネルに表示する内容 (実行したときのコードも持つ) */
-  private enum Output:
+  /** 実行欄の状態 */
+  private enum RunState:
     case Idle
-    case Running(label: String)
-    case Ran(res: RunResponse, code: String, matched: Option[TestCase])
-    case Submitted(res: SubmitResponse, code: String)
+    case Running
+    case Ran(res: RunResponse, code: String, expected: Option[TestCase])
     case Failed(message: String)
 
-  private enum LeftTab:
-    case Statement, Tests, Answer
+  /** 提出ダイアログの状態 */
+  private enum SubmitState:
+    case Confirm
+    case Running
+    case Done(res: SubmitResponse, code: String)
+    case Failed(message: String)
 
   private val IdPattern = """ch(\d+)-(\d+)-.*""".r
 
@@ -46,65 +52,60 @@ object ProblemPage:
 
   private def loaded(d: ProblemDetail): HtmlElement =
     val code       = Var(Store.code(d.id).getOrElse(d.starterCode))
-    val stdin      = Var(d.tests.headOption.map(_.stdin).getOrElse(""))
-    val argLine    = Var(d.tests.headOption.map(_.args.mkString(" ")).getOrElse(""))
-    val output     = Var[Output](Output.Idle)
+    val selected   = Var(if d.tests.nonEmpty then 0 else -1) // -1 = 自由入力
+    val freeStdin  = Var("")
+    val freeArgs   = Var("")
+    val runState   = Var[RunState](RunState.Idle)
+    val submit     = Var[Option[SubmitState]](None)
     val answer     = Var[Option[Either[String, Answer]]](None)
-    val tab        = Var(LeftTab.Statement)
     val saveStatus = Var("")
     val jumpBus    = new EventBus[Long]
 
-    def isRunning(o: Output) = o match
-      case Output.Running(_) => true
-      case _                 => false
-    val busy = output.signal.map(isRunning)
+    val running = runState.signal.map(_ == RunState.Running)
 
-    val errorLines: Signal[Set[Long]] = output.signal.map {
-      case Output.Ran(r, _, _) =>
+    val errorLines: Signal[Set[Long]] = runState.signal.combineWith(submit.signal).map {
+      case (_, Some(SubmitState.Done(r, _))) if !r.compile.success => errorLinesOf(r.compile)
+      case (RunState.Ran(r, _, _), _) =>
         errorLinesOf(r.compile) ++ r.execution.flatMap(e => Hints.runtime(e.stderr)).flatMap(_.line)
-      case Output.Submitted(r, _) => errorLinesOf(r.compile)
-      case _                      => Set.empty
+      case _ => Set.empty
     }
 
     def parseArgs(s: String) = s.trim.split("\\s+").filter(_.nonEmpty).toList
 
     def run(): Unit =
-      if !isRunning(output.now()) then
+      if runState.now() != RunState.Running then
         val snapshot = code.now()
-        val args     = parseArgs(argLine.now())
-        val input    = stdin.now()
-        val matched = d.tests.find(t =>
-          OutputCompare.normalize(t.stdin) == OutputCompare.normalize(input) && t.args == args
-        )
-        output.set(Output.Running("コンパイルして実行しています…"))
-        finish(Api.run(RunRequest(snapshot, input, args)).map(Output.Ran(_, snapshot, matched)))
+        val (input, args, expected) = d.tests.lift(selected.now()) match
+          case Some(t) => (t.stdin, t.args, Some(t))
+          case None    => (freeStdin.now(), parseArgs(freeArgs.now()), None)
+        runState.set(RunState.Running)
+        Api.run(RunRequest(snapshot, input, args)).onComplete {
+          case Success(r) => runState.set(RunState.Ran(r, snapshot, expected))
+          case Failure(e) => runState.set(RunState.Failed(e.getMessage))
+        }
 
-    def runWith(t: TestCase): Unit =
-      stdin.set(t.stdin)
-      argLine.set(t.args.mkString(" "))
-      run()
+    def openSubmit(): Unit =
+      if submit.now().isEmpty then submit.set(Some(SubmitState.Confirm))
 
-    def submit(): Unit =
-      if !isRunning(output.now()) then
-        val snapshot = code.now()
-        output.set(Output.Running(s"テストケース ${d.tests.size} 件で採点しています…"))
-        finish(Api.submit(SubmitRequest(d.id, snapshot)).map { r =>
+    def doSubmit(): Unit =
+      val snapshot = code.now()
+      submit.set(Some(SubmitState.Running))
+      Api.submit(SubmitRequest(d.id, snapshot)).onComplete {
+        case Success(r) =>
           if r.accepted then Store.markSolved(d.id)
-          Output.Submitted(r, snapshot)
-        })
-
-    def finish(f: Future[Output]): Unit =
-      f.onComplete {
-        case Success(o) => output.set(o)
-        case Failure(e) => output.set(Output.Failed(e.getMessage))
+          submit.set(Some(SubmitState.Done(r, snapshot)))
+        case Failure(e) => submit.set(Some(SubmitState.Failed(e.getMessage)))
       }
+
+    def closeSubmit(): Unit =
+      if !submit.now().contains(SubmitState.Running) then submit.set(None)
 
     def reset(): Unit =
       if dom.window.confirm("エディタの内容を最初の状態に戻しますか？\n(いま書いているコードは消えます)") then
         code.set(d.starterCode)
         Store.clearCode(d.id)
         saveStatus.set("")
-        output.set(Output.Idle)
+        runState.set(RunState.Idle)
 
     def loadAnswer(): Unit =
       if answer.now().isEmpty then
@@ -124,8 +125,9 @@ object ProblemPage:
           saveStatus.set("")
         else
           Store.saveCode(d.id, c)
-          saveStatus.set("✓ 自動保存しました")
+          saveStatus.set("✓ 保存済み")
       },
+      documentEvents(_.onKeyDown) --> { e => if e.key == "Escape" then closeSubmit() },
       // パンくずと前後の問題
       div(
         cls := "crumbs",
@@ -134,7 +136,6 @@ object ProblemPage:
         span(s"第${d.chapter}章 ${d.chapterTitle}"),
         span(cls := "sep", "›"),
         strong(s"$number ${d.title}"),
-        child <-- Store.statuses.map(f => HomePage.statusBadge(f(d.id))),
         span(cls := "spacer"),
         d.prevId.map(p => a(cls := "btn subtle small", href := Main.problemHref(p), "‹ 前の問題")).getOrElse(emptyNode),
         d.nextId.map(n => a(cls := "btn subtle small", href := Main.problemHref(n), "次の問題 ›")).getOrElse(emptyNode)
@@ -145,198 +146,280 @@ object ProblemPage:
         div(
           cls := "pane left",
           div(
-            cls := "title-row",
+            cls := "problem-head",
+            div(
+              cls := "problem-meta",
+              span(cls := s"rank rank-${d.level}", HomePage.levelLabel(d.level)),
+              child <-- Store.statuses.map(f => HomePage.statusBadge(f(d.id))),
+              span(cls := "muted", s"第${d.chapter}章 ${d.chapterTitle}")
+            ),
             h1(span(cls := "pnum", number), d.title),
-            span(cls := "level", title := HomePage.levelLabel(d.level), "★" * d.level, span(cls := "level-text", HomePage.levelLabel(d.level)))
+            if d.reference.nonEmpty then div(cls := "notes-ref", s"📖 教材ノート: ${d.reference}") else emptyNode
           ),
-          if d.reference.nonEmpty then div(cls := "notes-ref", s"📖 教材ノート: ${d.reference}") else emptyNode,
+          section("問題文", Markdown.render(d.description)),
+          d.tests.zipWithIndex.map { (t, i) =>
+            div(
+              cls := "example-pair",
+              exampleBox(s"入力例${i + 1}", if t.stdin.isEmpty then "(標準入力なし)" else t.stdin, t.args),
+              exampleBox(s"出力例${i + 1}", t.expected, Nil)
+            )
+          },
           div(
-            cls := "tabs",
-            tabButton(tab, LeftTab.Statement, "問題"),
-            tabButton(tab, LeftTab.Tests, s"テストケース (${d.tests.size})"),
-            tabButton(tab, LeftTab.Answer, "解説・模範解答")
-          ),
-          child <-- tab.signal.map {
-            case LeftTab.Statement =>
-              div(
-                Markdown.render(d.description),
-                d.tests.headOption.map { t =>
-                  div(
-                    cls := "example",
-                    h2("入出力の例"),
-                    testCaseBody(t),
-                    p(cls := "muted", s"テストケースは全部で ${d.tests.size} 件あります。「テストケース」タブで確認できます。")
+            cls := "section",
+            div(cls := "section-title", "解説・模範解答"),
+            child <-- answer.signal.map {
+              case None =>
+                div(
+                  cls := "answer-gate",
+                  p("まずは自分で考えてみましょう。エラーが出たときは、表示される 💡 ヒントも参考にしてください。"),
+                  button(cls := "btn", "解説と模範解答を表示する", onClick --> { _ => loadAnswer() })
+                )
+              case Some(Left(e)) => div(cls := "error-box", e)
+              case Some(Right(a)) =>
+                div(
+                  if a.explanation.nonEmpty then Markdown.render(a.explanation) else emptyNode,
+                  pre(cls := "code-block", a.code),
+                  button(
+                    cls := "btn subtle",
+                    "模範解答をエディタに読み込む",
+                    onClick --> { _ =>
+                      if dom.window.confirm("エディタの内容を模範解答で置き換えますか？\n(いま書いているコードは消えます)") then code.set(a.code)
+                    }
                   )
-                }.getOrElse(emptyNode)
-              )
-            case LeftTab.Tests =>
-              div(
-                p(cls := "muted", "「提出」すると、次のすべてのケースで実行して、出力が期待どおりか判定します。"),
-                d.tests.map { t =>
-                  div(
-                    cls := "testcase",
-                    div(
-                      cls := "tc-head",
-                      span(cls := "tc-name", s"ケース ${t.name}"),
-                      span(cls := "spacer"),
-                      button(cls := "btn subtle small", "▶ この入力で実行", disabled <-- busy, onClick --> { _ => runWith(t) })
-                    ),
-                    testCaseBody(t)
-                  )
-                }
-              )
-            case LeftTab.Answer =>
-              div(
-                child <-- answer.signal.map {
-                  case None =>
-                    div(
-                      cls := "answer-gate",
-                      p("まずは自分で考えてみましょう。うまくいかないときは、エラーメッセージの 💡 ヒントも参考にしてください。"),
-                      button(cls := "btn", "解説と模範解答を表示する", onClick --> { _ => loadAnswer() })
-                    )
-                  case Some(Left(e)) => div(cls := "error-box", e)
-                  case Some(Right(a)) =>
-                    div(
-                      if a.explanation.nonEmpty then div(h2("解説"), Markdown.render(a.explanation)) else emptyNode,
-                      h2("模範解答"),
-                      pre(cls := "code-block", a.code),
-                      button(
-                        cls := "btn subtle",
-                        "模範解答をエディタに読み込む",
-                        onClick --> { _ =>
-                          if dom.window.confirm("エディタの内容を模範解答で置き換えますか？\n(いま書いているコードは消えます)") then code.set(a.code)
-                        }
-                      )
-                    )
-                }
-              )
-          }
+                )
+            }
+          )
         ),
-        // ---------------- 右: エディタ・入力・結果
+        // ---------------- 右: エディタ・実行・提出
         div(
           cls := "pane right",
           div(
-            cls := "toolbar",
-            div(
-              cls := "action",
-              button(cls := "btn primary", "▶ 実行", disabled <-- busy, onClick --> { _ => run() }),
-              span(cls := "action-help", "入力欄の内容で 1 回動かす", br(), kbd("Ctrl"), "+", kbd("Enter"))
-            ),
-            div(
-              cls := "action",
-              button(cls := "btn accent", "✔ 提出して採点", disabled <-- busy, onClick --> { _ => submit() }),
-              span(cls := "action-help", "全テストケースで判定する", br(), kbd("Ctrl"), "+", kbd("Shift"), "+", kbd("Enter"))
-            ),
+            cls := "editor-head",
+            span(cls := "file-tab", "Main.java"),
+            span(cls := "lang", "Java (SE 17)"),
             span(cls := "spacer"),
             span(cls := "save-status", child.text <-- saveStatus.signal),
-            button(cls := "btn subtle small", "最初のコードに戻す", onClick --> { _ => reset() })
-          ),
-          CodeEditor(code, errorLines, jumpBus.events, () => run(), () => submit()),
-          div(
-            cls := "bottom",
-            // 入力
-            div(
-              cls := "card input-card",
-              div(cls := "card-title", "入力 (「実行」で使用)"),
-              label("標準入力"),
-              textArea(cls := "stdin", spellCheck := false, placeholder := "Scanner などで読み込む内容", controlled(value <-- stdin, onInput.mapToValue --> stdin)),
-              label("コマンドライン引数 (空白区切り)"),
-              input(typ := "text", cls := "args", placeholder := "例: 3 5 8", controlled(value <-- argLine, onInput.mapToValue --> argLine)),
-              if d.tests.nonEmpty then
-                div(
-                  cls := "use-case",
-                  span(cls := "muted", "テストケースの入力を使う: "),
-                  d.tests.map { t =>
-                    button(
-                      cls := "chip",
-                      t.name,
-                      onClick --> { _ =>
-                        stdin.set(t.stdin)
-                        argLine.set(t.args.mkString(" "))
-                      }
-                    )
-                  }
+            label(
+              cls := "inline",
+              "文字サイズ ",
+              select(
+                List(12, 14, 16, 18).map(n => option(value := n.toString, s"${n}px")),
+                controlled(
+                  value <-- Prefs.fontSize.signal.map(_.toString),
+                  onChange.mapToValue --> { v => v.toIntOption.foreach(Prefs.setFontSize) }
                 )
-              else emptyNode
+              )
             ),
-            // 結果
+            button(
+              cls := "btn subtle small",
+              child.text <-- Prefs.darkTheme.signal.map(if _ then "☀ ライト" else "🌙 ダーク"),
+              onClick --> { _ => Prefs.setDark(!Prefs.darkTheme.now()) }
+            ),
+            button(cls := "btn subtle small", "リセット", onClick --> { _ => reset() })
+          ),
+          div(
+            cls := "editor-wrap",
+            cls <-- Prefs.darkTheme.signal.map(if _ then "theme-dark" else "theme-light"),
+            cls <-- Prefs.fontSize.signal.map(n => s"fs-$n"),
+            CodeEditor(code, errorLines, jumpBus.events, () => run(), () => openSubmit())
+          ),
+          // 実行欄
+          div(
+            cls := "run-panel",
             div(
-              cls := "card output",
-              div(cls := "card-title", "結果"),
-              child <-- output.signal.map(o => outputView(o, d, jumpBus, () => submit()))
+              cls := "run-head",
+              div(
+                cls := "input-tabs",
+                d.tests.indices.map { i =>
+                  button(cls := "itab", cls("active") <-- selected.signal.map(_ == i), s"入力例${i + 1}", onClick --> { _ => selected.set(i) })
+                },
+                button(cls := "itab", cls("active") <-- selected.signal.map(_ == -1), "自由入力", onClick --> { _ => selected.set(-1) })
+              ),
+              span(cls := "spacer"),
+              span(cls := "kbd-hint", kbd("Ctrl"), "+", kbd("Enter")),
+              button(cls := "btn primary", disabled <-- running, child.text <-- running.map(if _ then "実行中…" else "▶ 実行"), onClick --> { _ => run() })
+            ),
+            div(
+              cls := "run-body",
+              div(
+                cls := "io-in",
+                div(cls := "io-label", "入力"),
+                child <-- selected.signal.map { i =>
+                  d.tests.lift(i) match
+                    case Some(t) =>
+                      div(
+                        if t.args.nonEmpty then div(cls := "tc-args", "コマンドライン引数: ", codeTag(t.args.mkString(" "))) else emptyNode,
+                        pre(cls := "io-box", if t.stdin.isEmpty then "(標準入力なし)" else t.stdin)
+                      )
+                    case None =>
+                      div(
+                        textArea(cls := "stdin", spellCheck := false, placeholder := "標準入力に渡す内容を入力", controlled(value <-- freeStdin, onInput.mapToValue --> freeStdin)),
+                        input(typ := "text", cls := "args", placeholder := "コマンドライン引数 (空白区切り・任意)", controlled(value <-- freeArgs, onInput.mapToValue --> freeArgs))
+                      )
+                }
+              ),
+              div(
+                cls := "io-out",
+                div(cls := "io-label", "出力"),
+                child <-- runState.signal.map(s => runView(s, jumpBus))
+              )
             )
+          ),
+          // 提出
+          div(
+            cls := "submit-bar",
+            span(cls := "muted", "入力例で動作を確認できたら、全テストケースで採点します。"),
+            span(cls := "spacer"),
+            span(cls := "kbd-hint", kbd("Ctrl"), "+", kbd("Shift"), "+", kbd("Enter")),
+            button(cls := "btn submit", "提出する", onClick --> { _ => openSubmit() })
           )
         )
-      )
+      ),
+      // 提出ダイアログ
+      child <-- submit.signal.map {
+        case None    => emptyNode
+        case Some(s) => submitDialog(s, d, () => doSubmit(), () => closeSubmit(), jumpBus)
+      }
     )
 
-  private def tabButton(tab: Var[LeftTab], value: LeftTab, text: String): HtmlElement =
-    button(cls := "tab", cls("active") <-- tab.signal.map(_ == value), text, onClick --> { _ => tab.set(value) })
+  private def codeTag(s: String): HtmlElement = com.raquo.laminar.api.L.code(s)
+
+  private def kbd(s: String): HtmlElement = htmlTag("kbd")(s)
+
+  private def section(title: String, body: HtmlElement): HtmlElement =
+    div(cls := "section", div(cls := "section-title", title), body)
+
+  private def exampleBox(title: String, text: String, args: List[String]): HtmlElement =
+    div(
+      cls := "example-box",
+      div(
+        cls := "example-title",
+        span(title),
+        span(cls := "spacer"),
+        button(
+          cls := "copy",
+          "コピー",
+          onClick --> { e =>
+            dom.window.navigator.clipboard.writeText(text)
+            e.target.asInstanceOf[dom.HTMLElement].textContent = "コピーしました"
+          }
+        )
+      ),
+      if args.nonEmpty then div(cls := "tc-args", "コマンドライン引数: ", codeTag(args.mkString(" "))) else emptyNode,
+      pre(text)
+    )
 
   private def errorLinesOf(c: CompileResult): Set[Long] =
     c.diagnostics.filter(_.kind == "error").map(_.line).toSet
 
-  private def testCaseBody(t: TestCase): HtmlElement =
-    div(
-      if t.args.nonEmpty then div(cls := "tc-args", "コマンドライン引数: ", code(t.args.mkString(" "))) else emptyNode,
-      div(
-        cls := "tc-grid",
-        div(label("入力"), pre(if t.stdin.isEmpty then "(なし)" else t.stdin)),
-        div(label("期待する出力"), pre(t.expected))
-      )
-    )
+  // ------------------------------------------------------------------ 実行欄
 
-  // ------------------------------------------------------------------ 結果表示
-
-  private def outputView(o: Output, d: ProblemDetail, jumpBus: EventBus[Long], resubmit: () => Unit): HtmlElement =
-    o match
-      case Output.Idle =>
-        div(
-          cls := "hint",
-          p("ここに実行結果が表示されます。"),
-          ul(
-            li(strong("▶ 実行"), ": 左の「入力」欄の内容を標準入力として 1 回動かします。出力を確かめながら作りましょう。"),
-            li(strong("✔ 提出して採点"), ": すべてのテストケースで実行し、正解かどうかを判定します。")
-          )
-        )
-      case Output.Running(label) =>
-        div(cls := "running", HomePage.spinner, label)
-      case Output.Failed(msg) =>
+  private def runView(s: RunState, jumpBus: EventBus[Long]): HtmlElement =
+    s match
+      case RunState.Idle =>
+        div(cls := "hint", "入力例を選んで「▶ 実行」を押すと、ここに出力が表示されます。")
+      case RunState.Running =>
+        div(cls := "running", HomePage.spinner, "コンパイルして実行しています…")
+      case RunState.Failed(msg) =>
         div(cls := "error-box", s"サーバと通信できませんでした: $msg\nサーバ (sbt server/run) が起動しているか確認してください。")
-      case Output.Ran(r, code, matched) =>
+      case RunState.Ran(r, code, expected) =>
         if !r.compile.success then compileView(r.compile, code, jumpBus)
         else
           div(
             compileView(r.compile, code, jumpBus),
-            r.execution.map(e => executionView(e, matched, jumpBus)).getOrElse(emptyNode)
+            r.execution.map(e => executionView(e, expected, jumpBus)).getOrElse(emptyNode)
           )
-      case Output.Submitted(r, code) =>
-        if !r.compile.success then
-          div(
-            div(cls := "verdict ng", "コンパイルエラーのため採点できませんでした。下のエラーを直してから、もう一度提出してください。"),
-            compileView(r.compile, code, jumpBus)
-          )
-        else
-          val passed = r.cases.count(_.passed)
-          div(
-            if r.accepted then
-              div(
-                cls := "verdict ok",
-                div(cls := "verdict-main", s"🎉 正解です！ 全 ${r.cases.size} ケースに合格しました。"),
-                d.nextId match
-                  case Some(n) => a(cls := "btn accent", href := Main.problemHref(n), "次の問題へ ›")
-                  case None    => a(cls := "btn accent", href := "#/", "問題一覧へ戻る")
-              )
-            else
-              div(
-                cls := "verdict ng",
-                div(cls := "verdict-main", s"不正解: ${r.cases.size} ケース中 $passed ケース合格"),
-                div(cls := "muted", "✘ のケースを開いて、期待する出力との違いを確認しましょう。")
+
+  // ------------------------------------------------------------------ 提出ダイアログ
+
+  private def submitDialog(s: SubmitState, d: ProblemDetail, doSubmit: () => Unit, close: () => Unit, jumpBus: EventBus[Long]): HtmlElement =
+    div(
+      cls := "modal-backdrop",
+      onClick --> { e => if e.target == e.currentTarget then close() },
+      div(
+        cls := "modal",
+        s match
+          case SubmitState.Confirm =>
+            div(
+              h2("提出前の確認"),
+              p(s"現在のコードを、テストケース ${d.tests.size} 件すべてで実行して採点します。"),
+              ul(
+                cls := "checklist",
+                li("入力例で「実行」して、出力を確かめましたか？"),
+                li("出力の形式 (空白・記号・改行) は出力例と同じですか？")
               ),
-            div(cls := "case-chips", r.cases.map(c => span(cls := (if c.passed then "chip-ok" else "chip-ng"), (if c.passed then "✔ " else "✘ ") + c.test.name))),
-            compileView(r.compile, code, jumpBus),
-            r.cases.zipWithIndex.map((c, i) => caseView(c, open = !c.passed && r.cases.take(i).forall(_.passed), jumpBus))
+              div(
+                cls := "modal-actions",
+                button(cls := "btn subtle", "キャンセル", onClick --> { _ => close() }),
+                button(cls := "btn submit", "提出する", onClick --> { _ => doSubmit() })
+              )
+            )
+          case SubmitState.Running =>
+            div(h2("採点中"), div(cls := "running", HomePage.spinner, s"テストケース ${d.tests.size} 件で実行しています…"))
+          case SubmitState.Failed(msg) =>
+            div(
+              h2("提出できませんでした"),
+              div(cls := "error-box", s"サーバと通信できませんでした: $msg"),
+              div(cls := "modal-actions", button(cls := "btn", "閉じる", onClick --> { _ => close() }))
+            )
+          case SubmitState.Done(r, code) => resultView(r, code, d, close, jumpBus)
+      )
+    )
+
+  private def resultView(r: SubmitResponse, code: String, d: ProblemDetail, close: () => Unit, jumpBus: EventBus[Long]): HtmlElement =
+    val passed = r.cases.count(_.passed)
+    div(
+      cls := "result",
+      if r.accepted then
+        div(cls := "result-banner ok", div(cls := "result-big", "正解"), div(s"全 ${r.cases.size} ケースに合格しました。おめでとうございます！"))
+      else if !r.compile.success then
+        div(cls := "result-banner ng", div(cls := "result-big", "コンパイルエラー"), div("エラーを直してから、もう一度提出してください。"))
+      else
+        div(cls := "result-banner ng", div(cls := "result-big", "不正解"), div(s"${r.cases.size} ケース中 $passed ケース合格")),
+      if !r.compile.success then compileView(r.compile, code, jumpBus)
+      else
+        div(
+          table(
+            cls := "result-table",
+            thead(tr(th("テストケース"), th("判定"), th("実行時間"))),
+            tbody(r.cases.map { c =>
+              tr(
+                td(s"ケース ${c.test.name}"),
+                td(span(cls := (if c.passed then "judge ok" else "judge ng"), if c.passed then "✔ 正解" else s"✘ ${reason(c)}")),
+                td(cls := "num", s"${c.execution.millis} ms")
+              )
+            })
+          ),
+          r.cases.filterNot(_.passed).headOption.map { c =>
+            div(
+              cls := "first-fail",
+              h3(s"ケース ${c.test.name} の詳細"),
+              if c.test.args.nonEmpty then div(cls := "tc-args", "コマンドライン引数: ", codeTag(c.test.args.mkString(" "))) else emptyNode,
+              if c.test.stdin.nonEmpty then div(div(cls := "io-label", "入力"), pre(cls := "io-box", c.test.stdin)) else emptyNode,
+              runtimeErrorView(c.execution, Hints.runtime(c.execution.stderr), jumpBus),
+              if c.execution.timedOut then emptyNode else diffTable(c.test.expected, c.execution.stdout)
+            )
+          }.getOrElse(emptyNode)
+        ),
+      div(
+        cls := "modal-actions",
+        if r.accepted then
+          List(
+            button(cls := "btn subtle", "閉じる", onClick --> { _ => close() }),
+            d.nextId match
+              case Some(n) => a(cls := "btn submit", href := Main.problemHref(n), "次の問題へ ›")
+              case None    => a(cls := "btn submit", href := "#/", "問題一覧へ")
           )
+        else List(button(cls := "btn primary", "コードを修正する", onClick --> { _ => close() }))
+      )
+    )
+
+  private def reason(c: CaseResult): String =
+    if c.execution.timedOut then "時間切れ"
+    else if c.execution.exitCode != 0 then Hints.runtime(c.execution.stderr).map(r => s"実行時エラー (${r.shortName})").getOrElse("異常終了")
+    else "不正解 (出力が違います)"
+
+  // ------------------------------------------------------------------ 共通の表示部品
 
   /** コンパイルエラー: 該当行の抜粋とヒント */
   private def compileView(c: CompileResult, code: String, jumpBus: EventBus[Long]): HtmlElement =
@@ -349,7 +432,7 @@ object ProblemPage:
         div(
           cls := (if c.success then "diag-title warn" else "diag-title err"),
           if c.success then s"コンパイル時の警告 (${c.diagnostics.size} 件)"
-          else s"コンパイルエラー (${errors} 件) — プログラムを実行できませんでした"
+          else s"コンパイルエラー (${errors} 件)"
         ),
         c.diagnostics.map { diag =>
           div(
@@ -380,28 +463,23 @@ object ProblemPage:
     val rt = Hints.runtime(e.stderr)
     div(
       cls := "execution",
-      statusLine(e, rt),
+      div(
+        cls := "exec-status",
+        if e.timedOut then span(cls := "bad", "⏱ 時間切れ")
+        else if e.exitCode != 0 then span(cls := "bad", rt.map(r => s"⚠ 実行時エラー (${r.shortName})").getOrElse(s"⚠ 異常終了 (終了コード ${e.exitCode})"))
+        else span(cls := "good", "実行完了"),
+        span(cls := "time", s"実行時間 ${e.millis} ms"),
+        if e.truncated then span(cls := "bad", "出力が長すぎるため途中までを表示") else emptyNode
+      ),
       runtimeErrorView(e, rt, jumpBus),
-      label("出力 (標準出力)"),
-      pre(cls := "actual", if e.stdout.isEmpty then "(何も出力されていません)" else e.stdout),
+      pre(cls := "io-box actual", if e.stdout.isEmpty then "(出力なし)" else e.stdout),
       expected match
         case Some(t) if !e.timedOut =>
-          if OutputCompare.matches(t.expected, e.stdout) then
-            div(cls := "match ok", s"✔ ケース ${t.name} の期待する出力と一致しています。「提出」で全ケースを確かめましょう。")
-          else
-            div(cls := "match ng", s"✘ ケース ${t.name} の期待する出力と違います。", diffTable(t.expected, e.stdout))
+          val n = t.name.toIntOption.map(_.toString).getOrElse(t.name)
+          if OutputCompare.matches(t.expected, e.stdout) then div(cls := "match ok", s"✔ 出力例${n}と一致しました")
+          else div(cls := "match ng", s"✘ 出力例${n}と違います", diffTable(t.expected, e.stdout))
         case _ => emptyNode,
       stderrView(e, rt)
-    )
-
-  private def statusLine(e: Execution, rt: Option[Hints.RuntimeError]): HtmlElement =
-    div(
-      cls := "exec-status",
-      if e.timedOut then span(cls := "bad", "⏱ 時間切れ")
-      else if e.exitCode != 0 then span(cls := "bad", rt.map(r => s"⚠ 実行時エラー (${r.shortName})").getOrElse(s"⚠ 異常終了 (終了コード ${e.exitCode})"))
-      else span(cls := "good", "正常に終了しました"),
-      span(cls := "time", s"${e.millis} ms"),
-      if e.truncated then span(cls := "bad", "出力が長すぎるため途中までを表示しています") else emptyNode
     )
 
   private def runtimeErrorView(e: Execution, rt: Option[Hints.RuntimeError], jumpBus: EventBus[Long]): HtmlElement =
@@ -424,28 +502,7 @@ object ProblemPage:
     if e.stderr.isEmpty then div()
     else if rt.isDefined then
       htmlTag("details")(cls := "stderr-details", htmlTag("summary")("エラーの詳細 (標準エラー出力)"), pre(cls := "stderr", e.stderr))
-    else div(label("標準エラー出力"), pre(cls := "stderr", e.stderr))
-
-  private def caseView(c: CaseResult, open: Boolean, jumpBus: EventBus[Long]): HtmlElement =
-    if c.passed then div(cls := "case ok", div(cls := "case-head", s"✔ ケース ${c.test.name} 合格"))
-    else
-      val e  = c.execution
-      val rt = Hints.runtime(e.stderr)
-      htmlTag("details")(
-        cls := "case ng",
-        htmlAttr("open", com.raquo.laminar.codecs.BooleanAsAttrPresenceCodec) := open,
-        htmlTag("summary")(cls := "case-head", s"✘ ケース ${c.test.name} 不合格", span(cls := "case-reason", reason(c, rt))),
-        if c.test.args.nonEmpty then div(cls := "tc-args", "コマンドライン引数: ", code(c.test.args.mkString(" "))) else emptyNode,
-        if c.test.stdin.nonEmpty then div(label("入力"), pre(c.test.stdin)) else emptyNode,
-        runtimeErrorView(e, rt, jumpBus),
-        if e.timedOut then emptyNode else diffTable(c.test.expected, e.stdout),
-        stderrView(e, rt)
-      )
-
-  private def reason(c: CaseResult, rt: Option[Hints.RuntimeError]): String =
-    if c.execution.timedOut then "時間切れ"
-    else if c.execution.exitCode != 0 then rt.map(r => s"実行時エラー: ${r.shortName}").getOrElse("異常終了")
-    else "出力が違います"
+    else div(div(cls := "io-label", "標準エラー出力"), pre(cls := "stderr", e.stderr))
 
   /** 期待する出力とあなたの出力を 1 行ずつ並べて比較する */
   private def diffTable(expected: String, actual: String): HtmlElement =
@@ -469,5 +526,4 @@ object ProblemPage:
       )
     )
 
-  /** 空白の違いが見えるように、空行は明示する */
   private def visible(s: String): String = if s.isEmpty then "(空行)" else s

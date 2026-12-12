@@ -58,3 +58,19 @@ object Store:
     (0 until storage.length).flatMap(i => Option(storage.key(i))).collect {
       case k if k.startsWith(codePrefix) => k.drop(codePrefix.length)
     }.toSet
+
+/** エディタの表示設定 (文字サイズ・配色) */
+object Prefs:
+  private def storage = dom.window.localStorage
+  private val key     = "javabrowser:pref:"
+
+  val fontSize: Var[Int]     = Var(Option(storage.getItem(key + "fontSize")).flatMap(_.toIntOption).getOrElse(14))
+  val darkTheme: Var[Boolean] = Var(Option(storage.getItem(key + "theme")).forall(_ == "dark"))
+
+  def setFontSize(n: Int): Unit =
+    fontSize.set(n)
+    storage.setItem(key + "fontSize", n.toString)
+
+  def setDark(b: Boolean): Unit =
+    darkTheme.set(b)
+    storage.setItem(key + "theme", if b then "dark" else "light")
