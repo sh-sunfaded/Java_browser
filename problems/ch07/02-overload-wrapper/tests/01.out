@@ -1,0 +1,5 @@
+int: 42 (2倍は84)
+double: 2.5 (半分は1.25)
+boolean: true (否定はfalse)
+String: abc (長さ3)
+int: -7 (2倍は-14)

@@ -1,0 +1,2 @@
+- `Period` は「年・月・日」で表した日付の量です。`toString()` では `P1Y2M3D` のような形式になります。
+- `Period.getDays()` は「日」の部分だけを返し、全体の日数ではありません。全体の日数は `ChronoUnit.DAYS.between` で求めます。

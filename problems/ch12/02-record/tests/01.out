@@ -1,0 +1,4 @@
+Item[name=りんご, price=120, quantity=3]
+不正なデータ: みかん
+Item[name=ぶどう, price=450, quantity=2]
+合計: 1260円

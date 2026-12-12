@@ -1,0 +1,2 @@
+- `LocalTime` も不変オブジェクトです。`time.plusMinutes(45);` と書くだけでは `time` は変わらないので、戻り値を変数に代入します。
+- `DateTimeFormatter` は `java.time.format` パッケージにあるので、`import` が必要です。

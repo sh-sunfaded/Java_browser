@@ -1,0 +1,2 @@
+- `System.out.println` は表示の後に改行し、`System.out.print` は改行しません。
+- 文字列同士は `+` 演算子で連結できます。

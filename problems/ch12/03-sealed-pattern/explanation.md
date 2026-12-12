@@ -1,0 +1,3 @@
+- `sealed` と `permits` で、`Shape` を実装できるクラスを限定できます。許可されたサブクラスは `final` / `sealed` / `non-sealed` のいずれかである必要があり、レコードは暗黙的に `final` なのでそのまま使えます。
+- `s instanceof Circle c` は型の判定とキャストを同時に行い、`true` のときだけパターン変数 `c` が使えます。
+- `s instanceof Rectangle r && r.w() == r.h()` のように、`&&` の右側でもパターン変数を使えます。

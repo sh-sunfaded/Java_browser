@@ -1,0 +1,3 @@
+- `Exception` を継承した例外はチェック例外です。スローするメソッドには `throws` 宣言が必要で、呼び出し側は `try-catch` するか、さらに `throws` で呼び出し元に任せる必要があります (どちらもしないとコンパイルエラー)。
+- `RuntimeException` を継承すると非チェック例外になり、`throws` や `catch` は必須ではなくなります。
+- `super(message)` で渡したメッセージは `getMessage()` で取り出せます。

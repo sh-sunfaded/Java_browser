@@ -1,0 +1,4 @@
+boolean: false (否定はtrue)
+int: 0 (2倍は0)
+double: -0.5 (半分は-0.25)
+String: Java (長さ4)

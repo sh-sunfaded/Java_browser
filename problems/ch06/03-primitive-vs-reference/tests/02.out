@@ -1,0 +1,4 @@
+addOne 前: -1
+addOne 後: -1
+addOneAll 前: [-1]
+addOneAll 後: [0]
