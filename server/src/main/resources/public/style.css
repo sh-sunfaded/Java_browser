@@ -1,32 +1,39 @@
 /* =====================================================================
-   Java 問題集 — 「採点される学習ノート」
-   方眼紙の上に、罫線のノートと赤ペンの採点。
+   Java 問題集 — 「NEON GRADER」
+   深い紫黒の端末に、シアンとピンクのネオン枠。
+   本文は白、ネオン色は枠線・見出し・ボタン・状態だけに使う。
    ===================================================================== */
 :root {
   color-scheme: dark;
-  --paper: #0b0f14;       /* 方眼紙 */
-  --grid: #18212b;        /* 方眼の線 */
-  --sheet: #141a22;       /* ノートの紙 */
-  --rule: #3a4655;        /* 罫線 */
-  --ink: #f2f6fb;         /* 万年筆のブルーブラック */
-  --ink-soft: #c3ccd9;
-  --ink-faint: #8d99ab;
-  --red: #ff6b6b;         /* 赤ペン */
-  --red-wash: #47191d;
-  --marker: #ffd84a;      /* 蛍光ペン */
-  --marker-soft: #5a4a00;
-  --green: #5be584;
-  --green-wash: #12381f;
-  --board: #05080b;       /* 黒板 */
-  --board-dark: #0a0e12;
-  --chalk: #ffffff;
-  --margin-line: #7a3a40; /* ノートの余白線 */
+  --paper: #0d0221;       /* 背景 */
+  --grid: #190c40;        /* 格子線 */
+  --sheet: #130a2e;       /* パネル */
+  --raised: #1d1148;      /* 一段上の面 */
+  --rule: #3d2c7a;        /* 区切り線 */
+  --edge: #0fb5c4;        /* パネルの枠 (シアン) */
+  --ink: #f4f1ff;         /* 本文 */
+  --ink-soft: #cfc8f2;
+  --ink-faint: #a095d6;
+  --cyan: #05d9e8;
+  --cyan-light: #7efff5;
+  --red: #ff4d8d;         /* ピンク: 不正解・主要操作 */
+  --red-wash: #3d0b27;
+  --marker: #fcee0a;      /* 黄: 強調・選択中 */
+  --marker-soft: #2d1a63;
+  --green: #39ff88;       /* 正解 */
+  --green-wash: #06301b;
+  --purple: #b967ff;
+  --orange: #ff9e64;
+  --board: #07011a;       /* エディタ */
+  --board-dark: #0a0322;
+  --chalk: #e8fbff;
+  --margin-line: #7a1d4d;
 
   --font-body: "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", system-ui, sans-serif;
-  --font-title: "BIZ UDPMincho", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
-  --font-code: "BIZ UDGothic", "SFMono-Regular", Consolas, "Noto Sans Mono CJK JP", monospace;
+  --font-title: "Oxanium", "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+  --font-code: "JetBrains Mono", "BIZ UDGothic", "SFMono-Regular", Consolas, "Noto Sans Mono CJK JP", monospace;
 
-  --sheet-shadow: 3px 3px 0 #000;
+  --sheet-shadow: 0 0 0 1px rgba(5, 217, 232, 0.25), 0 0 18px rgba(5, 217, 232, 0.18);
 }
 
 * { box-sizing: border-box; }
@@ -74,7 +81,7 @@ kbd {
 .btn:hover { color: inherit; }
 .btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); }
 .btn:disabled { opacity: 0.45; cursor: default; }
-.btn.primary { background: #243040; color: #fff; }
+.btn.primary { background: var(--raised); color: #fff; }
 .btn.primary:hover { color: #fff; }
 .btn.submit, .btn.accent { background: var(--red); border-color: var(--red); color: #fff; box-shadow: 2px 2px 0 #000; font-size: 15px; padding: 8px 30px; }
 .btn.submit:hover, .btn.accent:hover { color: #fff; }
@@ -88,9 +95,9 @@ kbd {
   display: inline-block; font-size: 11px; font-weight: 700; line-height: 20px; padding: 0 8px;
   color: var(--ink); border-left: 4px solid; white-space: nowrap;
 }
-.rank-1 { background: #16361f; border-color: #5be584; }
-.rank-2 { background: #14304a; border-color: #5aa9f0; }
-.rank-3 { background: #4a2118; border-color: #ff8c6e; }
+.rank-1 { background: var(--green-wash); border-color: var(--green); }
+.rank-2 { background: #06303a; border-color: var(--cyan); }
+.rank-3 { background: var(--red-wash); border-color: var(--red); }
 
 /* 状態: 採点記号 (〇 正解 / △ 挑戦中) */
 .badge { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--ink-faint); }
@@ -118,11 +125,11 @@ kbd {
 .app { display: flex; flex-direction: column; height: 100vh; }
 .topbar {
   display: flex; align-items: baseline; gap: 18px; flex: none;
-  padding: 10px 24px; background: #243040; color: #fff;
+  padding: 10px 24px; background: var(--raised); color: #fff;
   border-bottom: 4px solid var(--red);
 }
 .topbar .brand { color: #fff; text-decoration: none; font-family: var(--font-title); font-weight: 700; font-size: 20px; letter-spacing: 0.06em; }
-.topbar .subtitle { color: #d0d8e6; font-size: 13px; }
+.topbar .subtitle { color: var(--ink-soft); font-size: 13px; }
 .topbar .progress { margin-left: auto; font-size: 13px; }
 
 /* ---------------------------------------------------------------- 一覧 */
@@ -156,19 +163,19 @@ kbd {
 
 /* 章: 付箋のインデックスが付いたノート */
 .chapter {
-  position: relative; background: var(--sheet); border: 1px solid #4a5666; box-shadow: var(--sheet-shadow);
+  position: relative; background: var(--sheet); border: 1px solid var(--edge); box-shadow: var(--sheet-shadow);
   margin: 26px auto; padding: 16px 26px 12px 34px;
-  --tab: #9fc9e8;
+  --tab: var(--cyan);
 }
 .chapter::before { /* 付箋 */
   content: ""; position: absolute; left: -1px; top: 14px; width: 14px; height: 38px; background: var(--tab);
 }
-.chapter:nth-child(6n+2) { --tab: #9fc9e8; }
-.chapter:nth-child(6n+3) { --tab: #f4b2a3; }
-.chapter:nth-child(6n+4) { --tab: #b5db94; }
-.chapter:nth-child(6n+5) { --tab: #ffd66e; }
-.chapter:nth-child(6n+6) { --tab: #c7b4e6; }
-.chapter:nth-child(6n+1) { --tab: #8fd3c8; }
+.chapter:nth-child(6n+2) { --tab: var(--cyan); }
+.chapter:nth-child(6n+3) { --tab: var(--red); }
+.chapter:nth-child(6n+4) { --tab: var(--green); }
+.chapter:nth-child(6n+5) { --tab: var(--marker); }
+.chapter:nth-child(6n+6) { --tab: var(--purple); }
+.chapter:nth-child(6n+1) { --tab: var(--orange); }
 .chapter-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
 .chapter-head h2 { margin: 0; font-family: var(--font-title); font-size: 21px; letter-spacing: 0.04em; }
 .chapter-no { margin-right: 10px; font-size: 15px; color: var(--ink-soft); }
@@ -194,7 +201,7 @@ kbd {
 .problem-root { display: flex; flex-direction: column; height: 100%; }
 .crumbs {
   display: flex; align-items: center; gap: 8px; flex: none; padding: 6px 20px; font-size: 13px;
-  background: var(--sheet); border-bottom: 1px solid #4a5666;
+  background: var(--sheet); border-bottom: 1px solid var(--edge);
 }
 .crumbs .sep { color: var(--ink-faint); }
 .split { display: flex; flex: 1; min-height: 0; }
@@ -206,7 +213,7 @@ kbd {
   background-color: var(--sheet);
   background-image:
     linear-gradient(90deg, transparent 34px, var(--margin-line) 34px, var(--margin-line) 35px, transparent 35px);
-  border-right: 1px solid #4a5666;
+  border-right: 1px solid var(--edge);
 }
 .problem-head { padding-bottom: 12px; margin-bottom: 4px; border-bottom: 2px solid var(--ink); }
 .problem-meta { display: flex; align-items: center; gap: 10px; }
@@ -230,14 +237,14 @@ kbd {
 .markdown blockquote { margin: 12px 0; padding: 4px 14px; border-left: 3px solid var(--ink); color: var(--ink-soft); font-size: 14px; }
 .code-block {
   font-size: 13px; line-height: 1.6; padding: 10px 14px; margin: 10px 0;
-  background: #1b232d; border: 1px solid var(--rule); border-left: 3px solid var(--ink-faint);
+  background: var(--raised); border: 1px solid var(--rule); border-left: 3px solid var(--ink-faint);
   white-space: pre; word-break: normal; overflow-x: auto;
 }
 
 /* 入力例・出力例 */
 .example-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
 .example-box { border: 1px solid var(--ink-faint); background: var(--sheet); }
-.example-title { display: flex; align-items: center; padding: 3px 10px; font-weight: 700; font-size: 13px; border-bottom: 1px solid var(--ink-faint); background: #1b232d; }
+.example-title { display: flex; align-items: center; padding: 3px 10px; font-weight: 700; font-size: 13px; border-bottom: 1px solid var(--ink-faint); background: var(--raised); }
 .example-box pre { padding: 8px 10px; font-size: 13px; min-height: 2.6em; }
 .example-box .tc-args { padding: 4px 10px 0; }
 .copy { font-family: var(--font-body); font-size: 11px; cursor: pointer; border: 1px solid var(--ink-faint); background: var(--sheet); color: var(--ink-soft); padding: 0 8px; border-radius: 2px; }
@@ -251,7 +258,7 @@ kbd {
 .editor-head { display: flex; align-items: center; gap: 12px; flex: none; font-size: 13px; }
 .file-tab {
   font-family: var(--font-code); font-weight: 700; padding: 2px 14px;
-  background: #243040; color: #fff; border-radius: 3px 3px 0 0;
+  background: var(--raised); color: #fff; border-radius: 3px 3px 0 0;
 }
 .lang { color: var(--ink-soft); font-size: 12px; }
 .save-status { font-size: 12px; color: var(--ink-soft); }
@@ -272,11 +279,11 @@ label.inline select { font-size: 12px; border: 1px solid var(--ink-faint); backg
 .code-input:focus-visible { box-shadow: none; outline: none; }
 .editor:focus-within { outline: 3px solid var(--marker); outline-offset: 2px; }
 
-.theme-dark .editor { background: var(--board); border: 8px solid #6b4f36; border-top-width: 6px; border-radius: 2px; box-shadow: inset 0 0 40px rgba(0,0,0,0.25); }
-.theme-dark .gutter { background: var(--board-dark); color: #7f978a; }
+.theme-dark .editor { background: var(--board); border: 8px solid var(--edge); border-top-width: 6px; border-radius: 2px; box-shadow: inset 0 0 40px rgba(0,0,0,0.25); }
+.theme-dark .gutter { background: var(--board-dark); color: #a095d6; }
 .theme-dark .code-input { color: var(--chalk); caret-color: #fff; }
-.theme-dark .code-input::selection { background: #4f6b5c; }
-.theme-light .editor { background: var(--sheet); border: 1px solid #4a5666; box-shadow: var(--sheet-shadow); }
+.theme-dark .code-input::selection { background: #3b2a8a; }
+.theme-light .editor { background: var(--sheet); border: 1px solid var(--edge); box-shadow: var(--sheet-shadow); }
 .theme-light .gutter { background: var(--sheet); color: var(--ink-faint); border-right: 1px solid var(--margin-line); }
 .theme-light .code-input {
   color: var(--ink); caret-color: var(--red);
@@ -286,22 +293,22 @@ label.inline select { font-size: 12px; border: 1px solid var(--ink-faint); backg
 .gutter .ln-error { background: var(--red); color: #fff; font-weight: 700; }
 
 /* 実行欄 */
-.run-panel { flex: 0 0 40%; min-height: 200px; display: flex; flex-direction: column; background: var(--sheet); border: 1px solid #4a5666; box-shadow: var(--sheet-shadow); }
+.run-panel { flex: 0 0 40%; min-height: 200px; display: flex; flex-direction: column; background: var(--sheet); border: 1px solid var(--edge); box-shadow: var(--sheet-shadow); }
 .run-head { display: flex; align-items: flex-end; gap: 8px; padding: 6px 10px 0; border-bottom: 2px solid var(--ink); flex: none; }
 .input-tabs { display: flex; gap: 3px; flex-wrap: wrap; align-self: flex-end; }
 .itab {
   font-family: var(--font-body); font-size: 13px; cursor: pointer; color: var(--ink-soft);
-  padding: 4px 12px; border: 1px solid #4a5666; border-bottom: 0; background: #1b232d; margin-bottom: 0;
+  padding: 4px 12px; border: 1px solid var(--edge); border-bottom: 0; background: var(--raised); margin-bottom: 0;
 }
 .itab:hover { color: var(--ink); background: var(--marker-soft); }
-.itab.active { background: #243040; color: #fff; border-color: var(--ink); font-weight: 700; }
+.itab.active { background: var(--raised); color: #fff; border-color: var(--ink); font-weight: 700; }
 .run-head .btn { margin-bottom: 6px; }
 .kbd-hint { font-size: 11px; color: var(--ink-faint); margin-bottom: 10px; }
 .run-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 2fr 3fr; }
 .io-in, .io-out { padding: 8px 14px; overflow: auto; min-height: 0; }
 .io-in { border-right: 1px dashed var(--rule); }
 .io-label { font-size: 12px; font-weight: 700; color: var(--ink-soft); margin-bottom: 4px; }
-.io-box { font-size: 13px; padding: 6px 10px; margin: 4px 0; min-height: 2.4em; background: #1b232d; border-left: 3px solid var(--ink-faint); }
+.io-box { font-size: 13px; padding: 6px 10px; margin: 4px 0; min-height: 2.4em; background: var(--raised); border-left: 3px solid var(--ink-faint); }
 .stdin, .args { width: 100%; font-size: 13px; padding: 5px 8px; border: 1px solid var(--ink-faint); background: var(--sheet); color: var(--ink); }
 .stdin { height: 90px; resize: vertical; }
 .args { margin-top: 6px; }
@@ -323,7 +330,7 @@ label.inline select { font-size: 12px; border: 1px solid var(--ink-faint); backg
 .diagnostics { margin-bottom: 8px; }
 .diag-title { font-weight: 700; margin-bottom: 4px; }
 .diag-title.err { color: var(--red); }
-.diag-title.warn { color: #ffd84a; }
+.diag-title.warn { color: var(--marker); }
 .diag { padding: 6px 0 6px 12px; margin: 8px 0; border-left: 3px solid var(--rule); }
 .diag.error { border-left-color: var(--red); }
 .diag-head { display: flex; gap: 12px; font-size: 12px; }
@@ -350,7 +357,7 @@ label.inline select { font-size: 12px; border: 1px solid var(--ink-faint); backg
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 10; overflow: auto;
   display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px;
-  background: rgba(0, 0, 0, 0.75);
+  background: rgba(5, 1, 20, 0.85);
 }
 .modal {
   width: min(760px, 100%); padding: 26px 32px 22px; background: var(--sheet);
@@ -414,4 +421,131 @@ label.inline select { font-size: 12px; border: 1px solid var(--ink-faint); backg
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* =====================================================================
+   NEON GRADER レイヤー (形・発光・役割色)
+   ===================================================================== */
+body {
+  background-image:
+    radial-gradient(ellipse 80% 40% at 50% -10%, rgba(185, 103, 255, 0.22), transparent 70%),
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: auto, 32px 32px, 32px 32px;
+  background-attachment: fixed;
+}
+::selection { background: var(--cyan); color: var(--paper); }
+a { color: var(--cyan); text-decoration-color: rgba(5, 217, 232, 0.5); }
+a:hover { color: var(--cyan-light); text-decoration-color: var(--cyan-light); }
+:focus-visible { outline: 3px solid var(--marker); outline-offset: 2px; box-shadow: 0 0 0 6px var(--paper); }
+label, .muted { color: var(--ink-soft); }
+code { background: var(--marker-soft); color: var(--cyan-light); padding: 0 5px; border-radius: 0; }
+kbd { border-color: var(--cyan); color: var(--cyan-light); border-radius: 0; background: var(--paper); }
+h1, h2, h3, h4 { text-transform: none; }
+
+/* 外枠 */
+.topbar {
+  background: var(--board); border-bottom: 2px solid var(--cyan);
+  box-shadow: 0 2px 0 var(--paper), 0 4px 0 var(--red), 0 6px 20px rgba(255, 77, 141, 0.25);
+}
+.topbar .brand { color: var(--cyan); font-size: 20px; letter-spacing: 0.14em; text-transform: uppercase; }
+.topbar .brand::before { content: "// "; color: var(--red); }
+.topbar .subtitle { color: var(--ink-soft); }
+
+/* ボタン: 枠はシアン、塗りは主要操作だけ */
+.btn { border-radius: 0; border: 2px solid var(--cyan); color: var(--cyan-light); background: var(--paper); box-shadow: 0 0 0 1px var(--paper), 0 0 12px rgba(5, 217, 232, 0.35); letter-spacing: 0.04em; }
+.btn:hover { background: var(--cyan); color: var(--paper); }
+.btn:active:not(:disabled) { transform: translate(1px, 1px); box-shadow: none; }
+.btn.primary { background: var(--cyan); color: var(--paper); }
+.btn.primary:hover { background: var(--cyan-light); color: var(--paper); }
+.btn.submit, .btn.accent { background: var(--red); border-color: var(--red); color: var(--paper); box-shadow: 0 0 0 1px var(--paper), 0 0 16px rgba(255, 77, 141, 0.5); }
+.btn.submit:hover, .btn.accent:hover { background: #ff80ad; border-color: #ff80ad; color: var(--paper); }
+.btn.subtle { border-width: 1px; box-shadow: none; color: var(--ink); border-color: var(--edge); }
+.btn.subtle:hover { background: var(--marker-soft); color: var(--ink); }
+
+/* 状態: 正解は緑、未解決は暗く */
+.status-ok, .match.ok, .judge, .all-done { color: var(--green); }
+.status-ok::before { content: "✔"; font-size: 14px; }
+.status-try { color: var(--marker); }
+.status-try::before { content: "△"; color: var(--marker); font-size: 14px; }
+.status-new::before { content: "○"; }
+.bar { border-radius: 0; border-color: var(--edge); background: var(--paper); }
+.bar-fill { background: linear-gradient(90deg, var(--cyan), var(--red)); border-right: 0; }
+.rank { border-radius: 0; color: var(--ink); }
+.spinner { border-color: var(--rule); border-top-color: var(--cyan); }
+.tip { border-left: 3px solid var(--marker); }
+.error-box, .runtime-error { border-radius: 0; }
+
+/* 表紙・章・パネル: シアン枠 + 角のブラケット */
+.intro { background: var(--sheet); border: 1px solid var(--edge); box-shadow: var(--sheet-shadow); }
+.intro::before, .intro::after { content: ""; position: absolute; width: 22px; height: 22px; pointer-events: none; }
+.intro::before { left: -3px; top: -3px; border-top: 3px solid var(--red); border-left: 3px solid var(--red); }
+.intro::after { right: -3px; bottom: -3px; border-bottom: 3px solid var(--cyan); border-right: 3px solid var(--cyan); }
+.intro h1 { color: var(--cyan-light); letter-spacing: 0.1em; border-bottom: 2px solid var(--red); }
+.step-no { border-color: var(--marker); color: var(--marker); border-radius: 0; font-family: var(--font-code); }
+.chapter { border: 1px solid var(--edge); box-shadow: var(--sheet-shadow); }
+.chapter::before { width: 5px; height: auto; top: 0; bottom: 0; left: -1px; background: var(--tab); box-shadow: 0 0 10px var(--tab); }
+.chapter-head h2 { color: var(--ink); letter-spacing: 0.06em; }
+.chapter-no { color: var(--tab); font-family: var(--font-code); font-weight: 700; }
+.problem-list li a:hover { background: var(--marker-soft); }
+.problem-list .go { color: var(--cyan); }
+.problem-list .pid { color: var(--cyan); }
+.crumbs { background: var(--board); border-bottom-color: var(--edge); }
+
+/* 問題文 */
+.pane.left { background-color: var(--sheet); border-right: 1px solid var(--edge); }
+.problem-head { border-bottom: 2px solid var(--red); }
+.problem-head h1 { color: var(--ink); letter-spacing: 0.04em; }
+.pnum { color: var(--cyan); }
+.section-title { background: none; color: var(--cyan-light); border-left: 4px solid var(--marker); padding: 0 0 0 10px; letter-spacing: 0.06em; }
+.markdown h2, .markdown h3, .markdown h4 { color: var(--cyan-light); border-bottom-color: var(--rule); }
+.markdown th { border-bottom-color: var(--cyan); color: var(--cyan-light); }
+.markdown blockquote { border-left-color: var(--red); }
+.code-block, .io-box, .excerpt { border-radius: 0; background: var(--board); border: 1px solid var(--rule); border-left: 3px solid var(--cyan); }
+.excerpt { color: var(--chalk); }
+.example-box { border-color: var(--edge); }
+.example-title { background: var(--raised); color: var(--cyan-light); border-bottom-color: var(--edge); }
+.copy { border-radius: 0; border-color: var(--edge); color: var(--cyan-light); background: var(--paper); }
+.copy:hover { background: var(--cyan); color: var(--paper); }
+.answer-gate { border: 1px dashed var(--cyan); }
+
+/* エディタ・実行欄 */
+.file-tab { background: var(--cyan); color: var(--paper); border-radius: 0; }
+label.inline select, .stdin, .args { border-radius: 0; border: 1px solid var(--edge); background: var(--board); color: var(--ink); }
+.stdin:focus-visible, .args:focus-visible { border-color: var(--marker); }
+.theme-dark .editor, .theme-light .editor { border: 1px solid var(--cyan); border-radius: 0; box-shadow: 0 0 0 1px var(--paper), 0 0 18px rgba(5, 217, 232, 0.28); }
+.theme-dark .editor { background: var(--board); }
+.theme-dark .gutter, .theme-light .gutter { background: var(--board-dark); color: var(--ink-faint); border-right: 1px solid var(--rule); }
+.theme-dark .code-input, .theme-light .code-input { color: var(--chalk); caret-color: var(--marker); background-image: none; }
+.theme-light .editor { background: var(--board); }
+.editor:focus-within { outline-color: var(--marker); }
+.gutter .ln-error { background: var(--red); color: var(--paper); }
+.run-panel { border: 1px solid var(--edge); box-shadow: var(--sheet-shadow); }
+.run-head { border-bottom: 2px solid var(--cyan); }
+.itab { border-radius: 0; border-color: var(--rule); background: var(--raised); color: var(--ink-soft); }
+.itab:hover { color: var(--ink); background: var(--marker-soft); }
+.itab.active { background: var(--marker); border-color: var(--marker); color: var(--paper); }
+.io-in { border-right-color: var(--rule); }
+.io-label { color: var(--cyan-light); letter-spacing: 0.04em; }
+.stderr, .bad, .runtime-error, .runtime-error .jump { color: var(--red); }
+.diag-title.warn { color: var(--marker); }
+.diff-table th { border-bottom-color: var(--cyan); color: var(--cyan-light); }
+.diff-table .ln-col { color: var(--ink-faint); }
+
+/* 提出ダイアログ・判定 */
+.modal { border: 1px solid var(--cyan); box-shadow: 0 0 0 1px var(--paper), 0 0 30px rgba(5, 217, 232, 0.35), 8px 8px 0 var(--red-wash); }
+.modal h2 { color: var(--cyan-light); letter-spacing: 0.06em; }
+.modal h3 { color: var(--cyan-light); }
+.modal-actions { border-top-color: var(--rule); }
+.result-banner { border-bottom: 2px solid var(--cyan); }
+.result-banner.ok .result-big { color: var(--green); }
+.result-banner.ok .result-big::before { border-color: var(--green); border-top-color: transparent; }
+.result-banner.ok .result-big::after { border-color: var(--green); border-bottom-color: transparent; border-left-color: transparent; }
+.result-banner.ng .result-big { color: var(--red); }
+.result-table th { border-bottom-color: var(--cyan); color: var(--cyan-light); }
+.judge:not(.ok) { color: var(--red); }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .result-banner .result-big::before, .result-banner .result-big::after { animation: none; }
+  .bar-fill, .btn { transition: none; }
 }
