@@ -2,12 +2,14 @@ package javabrowser.client
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
+import javabrowser.shared.AutoPair
 
 /** 行番号付きのコードエディタ (textarea ベース、Java の色分け表示付き)。
   *
   *   - Tab / Shift+Tab: 字下げ・字下げ解除 (選択範囲の複数行にも対応)
   *   - Enter: 前の行の字下げを引き継ぐ (`{` の後はさらに 4 文字)
   *   - `}`: 空白だけの行なら字下げを 1 段戻す
+  *   - `(` `[` `{` `"` `'`: 閉じ側を自動で補う ([[javabrowser.shared.AutoPair]])
   *   - Ctrl(⌘)+Enter: 実行 / Ctrl(⌘)+Shift+Enter: 提出
   */
 /** エディタに重ねて表示する印 */
@@ -201,24 +203,43 @@ object CodeEditor:
     else if e.key == "Tab" && !mod && !e.altKey then
       e.preventDefault()
       if e.shiftKey then outdent(ta) else indent(ta)
-    else if e.key == "Enter" && !e.shiftKey && !e.altKey && !e.isComposing then
+    else if e.isComposing || mod || e.altKey then ()
+    else if e.key == "Enter" && !e.shiftKey then
       e.preventDefault()
-      val text      = ta.value
-      val pos       = ta.selectionStart
-      val lineStart = text.lastIndexOf('\n', pos - 1) + 1
-      val before    = text.substring(lineStart, pos)
-      val base      = before.takeWhile(c => c == ' ' || c == '\t')
-      val extra     = if before.trim.endsWith("{") then Indent else ""
-      insert(ta, "\n" + base + extra)
-    else if e.key == "}" && !mod then
-      val text      = ta.value
-      val pos       = ta.selectionStart
-      val lineStart = text.lastIndexOf('\n', pos - 1) + 1
-      val before    = text.substring(lineStart, pos)
-      if before.nonEmpty && before.forall(_ == ' ') && ta.selectionStart == ta.selectionEnd then
+      applyEdit(ta, AutoPair.enter(ta.value, ta.selectionStart, ta.selectionEnd))
+    else if e.key == "Backspace" then
+      AutoPair.backspace(ta.value, ta.selectionStart, ta.selectionEnd).foreach { edit =>
         e.preventDefault()
-        ta.setSelectionRange(lineStart, pos)
-        insert(ta, before.drop(Indent.length) + "}")
+        applyEdit(ta, edit)
+      }
+    else if e.key.length == 1 then
+      AutoPair.typed(ta.value, ta.selectionStart, ta.selectionEnd, e.key.head) match
+        case Some(edit) =>
+          e.preventDefault()
+          applyEdit(ta, edit)
+        case None if e.key == "}" =>
+          val text      = ta.value
+          val pos       = ta.selectionStart
+          val lineStart = text.lastIndexOf('\n', pos - 1) + 1
+          val before    = text.substring(lineStart, pos)
+          if before.nonEmpty && before.forall(_ == ' ') && ta.selectionStart == ta.selectionEnd then
+            e.preventDefault()
+            ta.setSelectionRange(lineStart, pos)
+            insert(ta, before.drop(Indent.length) + "}")
+        case None => ()
+
+  /** 補完の編集を適用する (取り消しの履歴に残る) */
+  private def applyEdit(ta: dom.HTMLTextAreaElement, edit: AutoPair.Edit): Unit =
+    if edit.from != edit.to || edit.insert.nonEmpty then
+      ta.focus()
+      ta.setSelectionRange(edit.from, edit.to)
+      if edit.insert.nonEmpty then insert(ta, edit.insert)
+      else
+        val ok =
+          try dom.document.execCommand("delete", false, "")
+          catch case _: Throwable => false
+        if !ok then insert(ta, "")
+    ta.setSelectionRange(edit.selStart, edit.selEnd)
 
   /** 選択範囲が複数行なら各行を字下げ、そうでなければカーソル位置に空白を入れる */
   private def indent(ta: dom.HTMLTextAreaElement): Unit =
