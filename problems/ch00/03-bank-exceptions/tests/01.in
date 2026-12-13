@@ -1,0 +1,6 @@
+deposit 1000
+withdraw 300
+withdraw abc
+deposit -5
+withdraw 5000
+transfer 3

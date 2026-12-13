@@ -28,13 +28,6 @@ object ProblemPage:
     case Done(res: SubmitResponse, code: String)
     case Failed(message: String)
 
-  private val IdPattern = """ch(\d+)-(\d+)-.*""".r
-
-  /** "ch03-02-arithmetic" → "3-2" */
-  def shortNumber(id: String): String = id match
-    case IdPattern(c, p) => s"${c.toInt}-${p.toInt}"
-    case _               => id
-
   def apply(id: String): HtmlElement =
     val detail = Var[Option[Either[String, ProblemDetail]]](None)
     Api.problem(id).onComplete {
@@ -114,7 +107,7 @@ object ProblemPage:
           case Failure(e) => answer.set(Some(Left(e.getMessage)))
         }
 
-    val number = shortNumber(d.id)
+    val number = d.number
 
     div(
       cls := "problem-root",
@@ -133,7 +126,7 @@ object ProblemPage:
         cls := "crumbs",
         a(href := "#/", "問題一覧"),
         span(cls := "sep", "›"),
-        span(s"第${d.chapter}章 ${d.chapterTitle}"),
+        span(s"${d.chapterLabel} ${d.chapterTitle}"),
         span(cls := "sep", "›"),
         strong(s"$number ${d.title}"),
         span(cls := "spacer"),
@@ -151,7 +144,7 @@ object ProblemPage:
               cls := "problem-meta",
               span(cls := s"rank rank-${d.level}", HomePage.levelLabel(d.level)),
               child <-- Store.statuses.map(f => HomePage.statusBadge(f(d.id))),
-              span(cls := "muted", s"第${d.chapter}章 ${d.chapterTitle}")
+              span(cls := "muted", s"${d.chapterLabel} ${d.chapterTitle}")
             ),
             h1(span(cls := "pnum", number), d.title),
             if d.reference.nonEmpty then div(cls := "notes-ref", s"📖 教材ノート: ${d.reference}") else emptyNode

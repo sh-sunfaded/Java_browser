@@ -190,7 +190,7 @@ kbd {
 .problem-list li:last-child { border-bottom: 0; }
 .problem-list li a { display: flex; align-items: center; gap: 14px; padding: 9px 6px; color: var(--ink); text-decoration: none; }
 .problem-list li a:hover { background: linear-gradient(transparent 30%, var(--marker-soft) 30%, var(--marker-soft) 85%, transparent 85%); color: var(--ink); }
-.problem-list .pid { font-family: var(--font-code); color: var(--ink-faint); font-size: 13px; width: 2.8em; flex: none; }
+.problem-list .pid { font-family: var(--font-code); color: var(--ink-faint); font-size: 13px; min-width: 2.8em; white-space: nowrap; flex: none; }
 .problem-list .ptitle { flex: 1; font-weight: 700; }
 .problem-list .badge { width: 4.6em; }
 .problem-list .rank { width: 4.2em; text-align: center; }

@@ -11,7 +11,9 @@ import javabrowser.shared.*
 final case class Problem(
     id: String,
     chapter: Int,
+    chapterLabel: String,
     chapterTitle: String,
+    number: String,
     title: String,
     level: Int,
     reference: String,
@@ -22,14 +24,14 @@ final case class Problem(
     tests: List[TestCase]
 )
 
-final case class Chapter(number: Int, title: String, notes: String, problems: List[Problem])
+final case class Chapter(number: Int, label: String, prefix: String, title: String, notes: String, problems: List[Problem])
 
 /** 問題集の読み込み。
   *
   * {{{
   * problems/
   *   ch03/                    … 章 (ch + 2 桁の章番号)
-  *     chapter.md             … front matter に title / notes
+  *     chapter.md             … front matter に title / notes (任意で label / prefix)
   *     02-arithmetic/         … 問題 (番号-名前)
   *       problem.md           … front matter (title / level / reference) + 問題文
   *       Main.java            … 解答欄の初期コード
@@ -48,7 +50,7 @@ final class ProblemRepository(val chapters: List[Chapter]):
 
   def chapterInfos: List[ChapterInfo] =
     chapters.map { c =>
-      ChapterInfo(c.number, c.title, c.notes, c.problems.map(p => ProblemSummary(p.id, p.chapter, p.title, p.level)))
+      ChapterInfo(c.number, c.label, c.prefix, c.title, c.notes, c.problems.map(p => ProblemSummary(p.id, p.chapter, p.title, p.level)))
     }
 
   def detail(p: Problem): ProblemDetail =
@@ -56,7 +58,9 @@ final class ProblemRepository(val chapters: List[Chapter]):
     ProblemDetail(
       id = p.id,
       chapter = p.chapter,
+      chapterLabel = p.chapterLabel,
       chapterTitle = p.chapterTitle,
+      number = p.number,
       title = p.title,
       level = p.level,
       reference = p.reference,
@@ -85,18 +89,22 @@ object ProblemRepository:
     val (meta, _) = FrontMatter.parse(read(dir.resolve("chapter.md")))
     val title     = meta.getOrElse("title", s"第${number}章")
     val notes     = meta.getOrElse("notes", "")
-    val problems = listDirs(dir).collect { case pdir @ DirName(name @ ProblemDir(_)) =>
-      loadProblem(pdir, s"${dir.getFileName}-$name", number, title)
+    val label     = meta.getOrElse("label", s"第${number}章")
+    val prefix    = meta.getOrElse("prefix", number.toString)
+    val problems = listDirs(dir).collect { case pdir @ DirName(name @ ProblemDir(n)) =>
+      loadProblem(pdir, s"${dir.getFileName}-$name", number, label, title, s"$prefix-${n.toInt}")
     }
-    Chapter(number, title, notes, problems)
+    Chapter(number, label, prefix, title, notes, problems)
 
-  private def loadProblem(dir: Path, id: String, chapter: Int, chapterTitle: String): Problem =
+  private def loadProblem(dir: Path, id: String, chapter: Int, chapterLabel: String, chapterTitle: String, number: String): Problem =
     val (meta, body) = FrontMatter.parse(read(dir.resolve("problem.md")))
     def required(key: String) = meta.getOrElse(key, throw new IllegalArgumentException(s"$dir/problem.md に $key がありません"))
     Problem(
       id = id,
       chapter = chapter,
+      chapterLabel = chapterLabel,
       chapterTitle = chapterTitle,
+      number = number,
       title = required("title"),
       level = meta.get("level").flatMap(_.toIntOption).getOrElse(1),
       reference = meta.getOrElse("reference", ""),

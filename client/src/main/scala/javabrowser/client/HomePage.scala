@@ -62,7 +62,7 @@ object HomePage:
         child <-- Store.solved.signal.map { s =>
           all.find(t => !s.contains(t._2.id)) match
             case Some((c, p, i)) =>
-              a(cls := "btn primary big", href := Main.problemHref(p.id), s"続きから始める: ${c.number}-${i + 1} ${p.title} ›")
+              a(cls := "btn primary big", href := Main.problemHref(p.id), s"続きから始める: ${c.prefix}-${i + 1} ${p.title} ›")
             case None if all.nonEmpty => div(cls := "all-done", "🎉 全問正解です！おつかれさまでした。")
             case None                 => emptyNode
         }
@@ -91,7 +91,7 @@ object HomePage:
       cls := "chapter",
       div(
         cls := "chapter-head",
-        h2(span(cls := "chapter-no", s"第${c.number}章"), c.title),
+        h2(span(cls := "chapter-no", c.label), c.title),
         span(
           cls := "chapter-progress",
           child.text <-- Store.solved.signal.map(s => s"${(s & ids).size} / ${ids.size} 問 正解")
@@ -105,7 +105,7 @@ object HomePage:
           li(
             a(
               href := Main.problemHref(p.id),
-              span(cls := "pid", s"${c.number}-${i + 1}"),
+              span(cls := "pid", s"${c.prefix}-${i + 1}"),
               span(cls := "ptitle", p.title),
               span(cls := s"rank rank-${p.level}", levelLabel(p.level)),
               child <-- Store.statuses.map(f => statusBadge(f(p.id))),
