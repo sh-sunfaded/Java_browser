@@ -14,8 +14,11 @@ import javabrowser.shared.*
   *   - GET  /api/problems/{id}/answer 模範解答と解説
   *   - POST /api/run                 自由実行
   *   - POST /api/submit              提出 (全テストケースで採点)
+  *   - POST /api/check               入力中のエラー検査 (コンパイルのみ)
+  *   - POST /api/debug/start         デバッグ開始
+  *   - POST /api/debug/{sessionId}   デバッグ中の操作 (続行・ステップ実行・停止など)
   */
-final class HttpApi(repo: ProblemRepository, grader: Grader) extends HttpHandler:
+final class HttpApi(repo: ProblemRepository, grader: Grader, runner: JavaRunner, debugger: Debugger) extends HttpHandler:
   private val MaxBody = 256 * 1024
 
   override def handle(ex: HttpExchange): Unit =
@@ -41,6 +44,17 @@ final class HttpApi(repo: ProblemRepository, grader: Grader) extends HttpHandler
           repo.find(req.problemId) match
             case Some(p) => respond(ex, 200, grader.submit(p, req.code))
             case None    => notFound(ex)
+        case ("POST", List("check")) =>
+          val req = read[CheckRequest](body(ex))
+          respond(ex, 200, runner.check(req.code))
+        case ("POST", List("debug", "start")) =>
+          val req = read[DebugStartRequest](body(ex))
+          respond(ex, 200, debugger.start(req))
+        case ("POST", List("debug", id)) =>
+          val cmd = read[DebugCommand](body(ex))
+          debugger.command(id, cmd) match
+            case Some(state) => respond(ex, 200, state)
+            case None        => respond(ex, 404, ErrorResponse("デバッグは終了しています。もう一度「デバッグ」を押してください。"))
         case _ =>
           notFound(ex)
     catch

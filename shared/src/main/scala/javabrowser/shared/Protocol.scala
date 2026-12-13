@@ -58,8 +58,8 @@ final case class Answer(code: String, explanation: String)
 object Answer:
   given ReadWriter[Answer] = macroRW
 
-/** コンパイラの診断メッセージ */
-final case class Diagnostic(kind: String, line: Long, column: Long, message: String)
+/** コンパイラの診断メッセージ。start / end はソース中の文字位置 (不明なら -1) */
+final case class Diagnostic(kind: String, line: Long, column: Long, message: String, start: Long = -1, end: Long = -1)
 object Diagnostic:
   given ReadWriter[Diagnostic] = macroRW
 
@@ -101,6 +101,54 @@ final case class SubmitResponse(compile: CompileResult, cases: List[CaseResult])
   def accepted: Boolean = compile.success && cases.nonEmpty && cases.forall(_.passed)
 object SubmitResponse:
   given ReadWriter[SubmitResponse] = macroRW
+
+/** POST /api/check (入力中のエラー検査。コンパイルだけで実行はしない) */
+final case class CheckRequest(code: String)
+object CheckRequest:
+  given ReadWriter[CheckRequest] = macroRW
+
+// ------------------------------------------------------------------ デバッガ
+
+/** POST /api/debug/start */
+final case class DebugStartRequest(code: String, stdin: String, args: List[String], breakpoints: List[Int])
+object DebugStartRequest:
+  given ReadWriter[DebugStartRequest] = macroRW
+
+/** POST /api/debug/{sessionId}
+  *
+  * action: continue / stepOver / stepInto / stepOut / pause / stop / wait (状態が変わるまで待つだけ)
+  */
+final case class DebugCommand(action: String, breakpoints: List[Int])
+object DebugCommand:
+  given ReadWriter[DebugCommand] = macroRW
+
+final case class DebugVariable(name: String, typeName: String, value: String)
+object DebugVariable:
+  given ReadWriter[DebugVariable] = macroRW
+
+/** 呼び出し履歴の 1 段 (解答者のクラスのものだけ) */
+final case class DebugFrame(method: String, line: Int, variables: List[DebugVariable])
+object DebugFrame:
+  given ReadWriter[DebugFrame] = macroRW
+
+/** デバッグ中のプログラムの状態
+  *
+  * status: compileError / running / paused / terminated
+  */
+final case class DebugState(
+    sessionId: String,
+    status: String,
+    compile: CompileResult,
+    line: Int,     // 一時停止している行 (なければ -1)
+    reason: String, // 一時停止の理由 (例: "ブレークポイント")
+    frames: List[DebugFrame],
+    stdout: String,
+    stderr: String,
+    exitCode: Option[Int],
+    truncated: Boolean
+)
+object DebugState:
+  given ReadWriter[DebugState] = macroRW
 
 final case class ErrorResponse(error: String)
 object ErrorResponse:

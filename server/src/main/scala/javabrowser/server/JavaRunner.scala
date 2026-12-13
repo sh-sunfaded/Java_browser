@@ -37,16 +37,29 @@ final class JavaRunner(config: RunnerConfig = RunnerConfig()):
 
   /** コンパイルして成功すれば、出力先ディレクトリを渡して `body` を呼ぶ */
   def withCompiled[A](code: String)(body: (CompileResult, Option[Compiled]) => A): A =
-    val workDir = Files.createTempDirectory("javabrowser-")
-    try
-      val result = compile(code, workDir)
-      if result.success then
-        val main = PackageR.findFirstMatchIn(code).map(_.group(1) + ".Main").getOrElse("Main")
-        body(result, Some(Compiled(workDir.resolve("classes"), main)))
-      else body(result, None)
+    val (result, compiled, workDir) = compileKeep(code, debugInfo = false)
+    try body(result, compiled)
     finally deleteRecursively(workDir)
 
-  private def compile(code: String, workDir: Path): CompileResult =
+  /** 入力中のエラー検査: コンパイルだけ行う */
+  def check(code: String): CompileResult =
+    withCompiled(code)((result, _) => result)
+
+  /** コンパイルし、作業ディレクトリを残したまま返す (デバッグ用。後で `cleanup` を呼ぶこと) */
+  def compileKeep(code: String, debugInfo: Boolean): (CompileResult, Option[Compiled], Path) =
+    val workDir = Files.createTempDirectory("javabrowser-")
+    try
+      val result = compile(code, workDir, debugInfo)
+      val main   = PackageR.findFirstMatchIn(code).map(_.group(1) + ".Main").getOrElse("Main")
+      (result, Option.when(result.success)(Compiled(workDir.resolve("classes"), main)), workDir)
+    catch
+      case e: Throwable =>
+        deleteRecursively(workDir)
+        throw e
+
+  def cleanup(workDir: Path): Unit = deleteRecursively(workDir)
+
+  private def compile(code: String, workDir: Path, debugInfo: Boolean): CompileResult =
     val srcDir   = Files.createDirectories(workDir.resolve("src"))
     val classDir = Files.createDirectories(workDir.resolve("classes"))
     val source   = srcDir.resolve("Main.java")
@@ -55,7 +68,8 @@ final class JavaRunner(config: RunnerConfig = RunnerConfig()):
     val diagnostics = new DiagnosticCollector[JavaFileObject]
     Using.resource(compiler.getStandardFileManager(diagnostics, Locale.JAPAN, StandardCharsets.UTF_8)) { fm =>
       val units   = fm.getJavaFileObjects(source.toFile)
-      val options = List("-d", classDir.toString, "--release", config.release, "-encoding", "UTF-8", "-Xlint:unchecked")
+      val options = List("-d", classDir.toString, "--release", config.release, "-encoding", "UTF-8", "-Xlint:unchecked") ++
+        (if debugInfo then List("-g") else Nil) // ローカル変数名をデバッガで見られるようにする
       val out     = new StringWriter
       val ok      = compiler.getTask(out, fm, diagnostics, options.asJava, null, units).call().booleanValue
       val list = diagnostics.getDiagnostics.asScala.toList.map { d =>
@@ -67,7 +81,9 @@ final class JavaRunner(config: RunnerConfig = RunnerConfig()):
           ,
           line = d.getLineNumber,
           column = d.getColumnNumber,
-          message = d.getMessage(Locale.JAPAN)
+          message = d.getMessage(Locale.JAPAN),
+          start = d.getStartPosition,
+          end = d.getEndPosition
         )
       }
       val extra = out.toString.trim
@@ -80,8 +96,9 @@ final class JavaRunner(config: RunnerConfig = RunnerConfig()):
     try executeNow(compiled, stdin, args)
     finally permits.release()
 
-  private def executeNow(compiled: Compiled, stdin: String, args: List[String]): Execution =
-    val command = List(
+  /** 解答者のプログラムを起動する JVM のコマンド */
+  def javaCommand(compiled: Compiled, args: List[String], jvmOptions: List[String] = Nil): List[String] =
+    List(
       javaBin,
       s"-Xmx${config.maxHeap}",
       "-Xss8m",
@@ -92,17 +109,17 @@ final class JavaRunner(config: RunnerConfig = RunnerConfig()):
       "-Dstderr.encoding=UTF-8",
       "-Duser.language=ja",
       "-cp",
-      compiled.classDir.toString,
-      compiled.mainClass
-    ) ++ args
+      compiled.classDir.toString
+    ) ++ jvmOptions ++ (compiled.mainClass :: args)
 
+  /** プロセスを起動し、標準入力を渡して、標準出力・標準エラーを読み取るスレッドを動かす */
+  def startProcess(compiled: Compiled, command: List[String], stdin: String): RunningProcess =
     val pb = new ProcessBuilder(command.asJava).directory(compiled.classDir.toFile)
     // 親プロセスの JVM オプションが「Picked up ...」として標準エラーに出ないようにする
     pb.environment().remove("JAVA_TOOL_OPTIONS")
     pb.environment().remove("_JAVA_OPTIONS")
     pb.environment().remove("JDK_JAVA_OPTIONS")
 
-    val started = System.nanoTime()
     val process = pb.start()
     val stdout  = new LimitedBuffer(config.maxOutputBytes)
     val stderr  = new LimitedBuffer(config.maxOutputBytes)
@@ -114,6 +131,12 @@ final class JavaRunner(config: RunnerConfig = RunnerConfig()):
         catch case _: java.io.IOException => () // 入力を読まずに終了した場合
       }
     )
+    RunningProcess(process, stdout, stderr, threads)
+
+  private def executeNow(compiled: Compiled, stdin: String, args: List[String]): Execution =
+    val started = System.nanoTime()
+    val running = startProcess(compiled, javaCommand(compiled, args), stdin)
+    import running.{process, stdout, stderr, threads}
     val finished = process.waitFor(config.timeoutMillis, TimeUnit.MILLISECONDS)
     if !finished then
       process.descendants().forEach(_.destroyForcibly())
@@ -145,8 +168,15 @@ final class JavaRunner(config: RunnerConfig = RunnerConfig()):
     if Files.exists(p) then
       Using.resource(Files.walk(p))(_.iterator.asScala.toList).reverse.foreach(Files.deleteIfExists)
 
+/** 起動したプロセスと、その出力の読み取り先 */
+final case class RunningProcess(process: Process, stdout: LimitedBuffer, stderr: LimitedBuffer, threads: List[Thread]):
+  /** 子孫プロセスも含めて強制終了する */
+  def kill(): Unit =
+    process.descendants().forEach(_.destroyForcibly())
+    process.destroyForcibly()
+
 /** 上限を超えた分は捨てる出力バッファ (無限ループの print 対策) */
-private final class LimitedBuffer(limit: Int) extends OutputStream:
+final class LimitedBuffer(limit: Int) extends OutputStream:
   private val buf         = new ByteArrayOutputStream
   @volatile var truncated = false
 

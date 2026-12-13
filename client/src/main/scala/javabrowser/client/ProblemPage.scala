@@ -107,6 +107,118 @@ object ProblemPage:
           case Failure(e) => answer.set(Some(Left(e.getMessage)))
         }
 
+    // ---------------- 入力中のエラー検査 (サーバの javac でコンパイルだけ行う)
+    val checked  = Var[Option[(String, CompileResult)]](None)
+    var checkSeq = 0
+    def check(): Unit =
+      checkSeq += 1
+      val seq      = checkSeq
+      val snapshot = code.now()
+      Api.check(snapshot).onComplete {
+        case Success(r) if seq == checkSeq => checked.set(Some(snapshot -> r))
+        case _                             => ()
+      }
+    // 今のコードに対する結果だけ (位置がずれるので、古い結果の波線は出さない)
+    val freshCheck: Signal[Option[CompileResult]] = code.signal.combineWith(checked.signal).map {
+      case (c, Some((snap, r))) if snap == c => Some(r)
+      case _                                 => None
+    }
+
+    // ---------------- デバッガ
+    val breakpoints   = Var(Set.empty[Int])
+    val debug         = Var[Option[DebugUi]](None)
+    val selectedFrame = Var(0)
+    val revealBus     = new EventBus[Int]
+    var debugSeq      = 0
+
+    def currentInput(): (String, List[String]) =
+      d.tests.lift(selected.now()) match
+        case Some(t) => (t.stdin, t.args)
+        case None    => (freeStdin.now(), parseArgs(freeArgs.now()))
+
+    def applyDebug(s: DebugState, startedCode: String): Unit =
+      if debug.now().nonEmpty then
+        // 一時停止のたびに、前回から値が変わった変数を調べる
+        val before = debug.now() match
+          case Some(DebugUi.Active(old, _, _, _)) => old.frames.headOption
+          case _                                  => None
+        val changed = (before, s.frames.headOption) match
+          case (Some(b), Some(a)) if b.method == a.method =>
+            val old = b.variables.map(v => v.name -> v.value).toMap
+            a.variables.filter(v => old.get(v.name).exists(_ != v.value) || !old.contains(v.name)).map(_.name).toSet
+          case _ => Set.empty[String]
+        debug.set(Some(DebugUi.Active(s, busy = false, startedCode, changed)))
+        if s.status == "paused" then
+          selectedFrame.set(0)
+          if s.line > 0 then revealBus.emit(s.line)
+        if s.status == "running" then sendDebug("wait")
+
+    def sendDebug(action: String): Unit =
+      debug.now() match
+        case Some(a @ DebugUi.Active(s, _, startedCode, _)) if s.sessionId.nonEmpty && s.status != "terminated" =>
+          debugSeq += 1
+          val seq = debugSeq
+          if action != "wait" then debug.set(Some(a.copy(busy = true)))
+          Api.debugCommand(s.sessionId, DebugCommand(action, breakpoints.now().toList.sorted)).onComplete {
+            case Success(ns) if seq == debugSeq => applyDebug(ns, startedCode)
+            case Failure(e) if seq == debugSeq  => if debug.now().nonEmpty then debug.set(Some(DebugUi.Failed(e.getMessage)))
+            case _                              => ()
+          }
+        case _ => ()
+
+    def stopQuietly(): Unit =
+      debugSeq += 1
+      debug.now() match
+        case Some(DebugUi.Active(s, _, _, _)) if s.sessionId.nonEmpty && s.status != "terminated" =>
+          Api.debugCommand(s.sessionId, DebugCommand("stop", Nil)) // 結果は使わない
+        case _ => ()
+
+    def startDebug(): Unit =
+      if !debug.now().contains(DebugUi.Starting) then
+        stopQuietly()
+        debugSeq += 1
+        val seq            = debugSeq
+        val snapshot       = code.now()
+        val (input, args)  = currentInput()
+        debug.set(Some(DebugUi.Starting))
+        Api.debugStart(DebugStartRequest(snapshot, input, args, breakpoints.now().toList.sorted)).onComplete {
+          case Success(s) if seq == debugSeq => debug.set(Some(DebugUi.Active(s, false, snapshot, Set.empty))); applyDebug(s, snapshot)
+          case Failure(e) if seq == debugSeq => if debug.now().nonEmpty then debug.set(Some(DebugUi.Failed(e.getMessage)))
+          case _                             => ()
+        }
+
+    def closeDebug(): Unit =
+      stopQuietly()
+      debug.set(None)
+
+    def toggleBreakpoint(line: Int): Unit =
+      breakpoints.update(bs => if bs(line) then bs - line else bs + line)
+
+    def debugKey(e: dom.KeyboardEvent): Unit =
+      val status = debug.now() match
+        case Some(DebugUi.Active(s, _, _, _)) => s.status
+        case _                                => ""
+      val action = e.key match
+        case "F8" if status == "paused"  => Some("continue")
+        case "F8" if status == "running" => Some("pause")
+        case "F10"                       => Some("stepOver")
+        case "F11" if e.shiftKey         => Some("stepOut")
+        case "F11"                       => Some("stepInto")
+        case _                           => None
+      action.foreach { a =>
+        e.preventDefault()
+        sendDebug(a)
+      }
+
+    val editorMarks: Signal[EditorMarks] = freshCheck.combineWith(breakpoints.signal, debug.signal).map { (r, bps, dbg) =>
+      val errors = r.toList.flatMap(_.diagnostics).collect {
+        case x if x.kind != "note" && x.line > 0 && x.start >= 0 =>
+          EditorMarks.Range(x.start.toInt, x.end.toInt, x.line.toInt, x.message, x.kind == "warning")
+      }
+      val current = dbg.collect { case DebugUi.Active(s, _, _, _) if s.status == "paused" && s.line > 0 => s.line }
+      EditorMarks(errors, bps, current)
+    }
+
     val number = d.number
 
     div(
@@ -121,6 +233,10 @@ object ProblemPage:
           saveStatus.set("✓ 保存済み")
       },
       documentEvents(_.onKeyDown) --> { e => if e.key == "Escape" then closeSubmit() },
+      documentEvents(_.onKeyDown) --> { e => if debug.now().nonEmpty then debugKey(e) },
+      onMountCallback(_ => check()),
+      code.signal.changes.debounce(600) --> { _ => check() },
+      onUnmountCallback(_ => stopQuietly()),
       // パンくずと前後の問題
       div(
         cls := "crumbs",
@@ -214,49 +330,96 @@ object ProblemPage:
             cls := "editor-wrap",
             cls <-- Prefs.darkTheme.signal.map(if _ then "theme-dark" else "theme-light"),
             cls <-- Prefs.fontSize.signal.map(n => s"fs-$n"),
-            CodeEditor(code, errorLines, jumpBus.events, () => run(), () => openSubmit())
+            CodeEditor(
+              code,
+              errorLines,
+              jumpBus.events,
+              () => run(),
+              () => openSubmit(),
+              editorMarks,
+              toggleBreakpoint,
+              revealBus.events
+            )
+          ),
+          // 入力中のエラー検査の結果
+          div(
+            cls := "check-bar",
+            child <-- checked.signal.combineWith(code.signal).map {
+              case (None, _)            => span(cls := "check-pending", "コードを確認しています…")
+              case (Some((snap, r)), c) => checkSummary(r, stale = snap != c, jumpBus)
+            },
+            span(cls := "spacer"),
+            span(cls := "check-help", "行番号をクリック: ブレークポイント")
           ),
           // 実行欄
           div(
             cls := "run-panel",
-            div(
-              cls := "run-head",
-              div(
-                cls := "input-tabs",
-                d.tests.indices.map { i =>
-                  button(cls := "itab", cls("active") <-- selected.signal.map(_ == i), s"入力例${i + 1}", onClick --> { _ => selected.set(i) })
-                },
-                button(cls := "itab", cls("active") <-- selected.signal.map(_ == -1), "自由入力", onClick --> { _ => selected.set(-1) })
-              ),
-              span(cls := "spacer"),
-              span(cls := "kbd-hint", kbd("Ctrl"), "+", kbd("Enter")),
-              button(cls := "btn primary", disabled <-- running, child.text <-- running.map(if _ then "実行中…" else "▶ 実行"), onClick --> { _ => run() })
-            ),
-            div(
-              cls := "run-body",
-              div(
-                cls := "io-in",
-                div(cls := "io-label", "入力"),
-                child <-- selected.signal.map { i =>
-                  d.tests.lift(i) match
-                    case Some(t) =>
-                      div(
-                        if t.args.nonEmpty then div(cls := "tc-args", "コマンドライン引数: ", codeTag(t.args.mkString(" "))) else emptyNode,
-                        pre(cls := "io-box", if t.stdin.isEmpty then "(標準入力なし)" else t.stdin)
-                      )
-                    case None =>
-                      div(
-                        textArea(cls := "stdin", spellCheck := false, placeholder := "標準入力に渡す内容を入力", controlled(value <-- freeStdin, onInput.mapToValue --> freeStdin)),
-                        input(typ := "text", cls := "args", placeholder := "コマンドライン引数 (空白区切り・任意)", controlled(value <-- freeArgs, onInput.mapToValue --> freeArgs))
-                      )
-                }
-              ),
-              div(
-                cls := "io-out",
-                div(cls := "io-label", "出力"),
-                child <-- runState.signal.map(s => runView(s, jumpBus))
+            cls("debugging") <-- debug.signal.map(_.isDefined),
+            child <-- debug.signal.map(_.isDefined).distinct.map {
+              case true =>
+                DebugPanel(
+                  debug.signal,
+                  selectedFrame.signal,
+                  code.signal,
+                  DebugPanel.Actions(
+                    sendDebug,
+                    () => startDebug(),
+                    () => closeDebug(),
+                    i =>
+                      selectedFrame.set(i)
+                      debug.now().collect { case DebugUi.Active(s, _, _, _) => s.frames.lift(i).map(_.line) }.flatten.foreach(revealBus.emit)
+                  ),
+                  (r, c) => compileView(r, c, jumpBus)
+                )
+              case false =>
+                div(
+                  cls := "run-normal",
+                  div(
+                    cls := "run-head",
+                    div(
+                      cls := "input-tabs",
+                      d.tests.indices.map { i =>
+                        button(cls := "itab", cls("active") <-- selected.signal.map(_ == i), s"入力例${i + 1}", onClick --> { _ => selected.set(i) })
+                      },
+                      button(cls := "itab", cls("active") <-- selected.signal.map(_ == -1), "自由入力", onClick --> { _ => selected.set(-1) })
+                    ),
+                    span(cls := "spacer"),
+                    span(cls := "kbd-hint", kbd("Ctrl"), "+", kbd("Enter")),
+                    button(cls := "btn primary", disabled <-- running, child.text <-- running.map(if _ then "実行中…" else "▶ 実行"), onClick --> { _ => run() }),
+              button(
+                cls := "btn debug",
+                title := "ブレークポイント (行番号をクリック) で止めながら実行します。ブレークポイントがなければ main の先頭で止まります。",
+                "デバッグ",
+                onClick --> { _ => startDebug() }
               )
-            )
+                  ),
+                  div(
+                    cls := "run-body",
+                    div(
+                      cls := "io-in",
+                      div(cls := "io-label", "入力"),
+                      child <-- selected.signal.map { i =>
+                        d.tests.lift(i) match
+                          case Some(t) =>
+                            div(
+                              if t.args.nonEmpty then div(cls := "tc-args", "コマンドライン引数: ", codeTag(t.args.mkString(" "))) else emptyNode,
+                              pre(cls := "io-box", if t.stdin.isEmpty then "(標準入力なし)" else t.stdin)
+                            )
+                          case None =>
+                            div(
+                              textArea(cls := "stdin", spellCheck := false, placeholder := "標準入力に渡す内容を入力", controlled(value <-- freeStdin, onInput.mapToValue --> freeStdin)),
+                              input(typ := "text", cls := "args", placeholder := "コマンドライン引数 (空白区切り・任意)", controlled(value <-- freeArgs, onInput.mapToValue --> freeArgs))
+                            )
+                      }
+                    ),
+                    div(
+                      cls := "io-out",
+                      div(cls := "io-label", "出力"),
+                      child <-- runState.signal.map(s => runView(s, jumpBus))
+                    )
+                  )
+                )
+            }
           ),
           // 提出
           div(
@@ -415,6 +578,29 @@ object ProblemPage:
   // ------------------------------------------------------------------ 共通の表示部品
 
   /** コンパイルエラー: 該当行の抜粋とヒント */
+  /** 入力中のエラー検査の結果を 1 行で表示する */
+  private def checkSummary(r: CompileResult, stale: Boolean, jumpBus: EventBus[Long]): HtmlElement =
+    val errors   = r.diagnostics.filter(d => d.kind == "error" && d.line > 0)
+    val warnings = r.diagnostics.filter(d => d.kind == "warning" && d.line > 0)
+    div(
+      cls := "check-result",
+      cls("stale") := stale,
+      if errors.isEmpty && warnings.isEmpty then span(cls := "check-ok", "✓ コンパイルエラーはありません")
+      else
+        val first = errors.headOption.orElse(warnings.headOption).get
+        List(
+          if errors.nonEmpty then span(cls := "check-err", s"✕ エラー ${errors.size} 件")
+          else span(cls := "check-warn", s"⚠ 警告 ${warnings.size} 件"),
+          button(
+            cls := "check-first",
+            title := "クリックでその行へ移動",
+            s"${first.line} 行目: ${first.message.linesIterator.nextOption().getOrElse("")}",
+            onClick --> { _ => jumpBus.emit(first.line) }
+          ),
+          Hints.compile(first.message).map(h => span(cls := "check-hint", s"ヒント: $h")).getOrElse(emptyNode)
+        )
+    )
+
   private def compileView(c: CompileResult, code: String, jumpBus: EventBus[Long]): HtmlElement =
     if c.diagnostics.isEmpty then div()
     else
