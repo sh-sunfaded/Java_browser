@@ -3,7 +3,7 @@ package javabrowser.client
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 
-/** 行番号付きのコードエディタ (textarea ベース)。
+/** 行番号付きのコードエディタ (textarea ベース、Java の色分け表示付き)。
   *
   *   - Tab / Shift+Tab: 字下げ・字下げ解除 (選択範囲の複数行にも対応)
   *   - Enter: 前の行の字下げを引き継ぐ (`{` の後はさらに 4 文字)
@@ -31,13 +31,25 @@ object CodeEditor:
         }
     )
 
+    // 色分け表示: 文字色を透明にした textarea の背面に、同じ位置で色付きの <pre> を重ねる
+    val highlightEl = pre(
+      cls := "code-highlight",
+      aria.hidden := true,
+      inContext { el => code.signal --> { c => el.ref.innerHTML = JavaHighlight.toHtml(c) } }
+    )
+
     val area = textArea(
       cls := "code-input",
       spellCheck := false,
       autoComplete := "off",
       dataAttr("gramm") := "false",
       controlled(value <-- code.signal, onInput.mapToValue --> code),
-      onScroll --> { e => gutterEl.ref.scrollTop = e.target.asInstanceOf[dom.HTMLElement].scrollTop },
+      onScroll --> { e =>
+        val t = e.target.asInstanceOf[dom.HTMLElement]
+        gutterEl.ref.scrollTop = t.scrollTop
+        highlightEl.ref.scrollTop = t.scrollTop
+        highlightEl.ref.scrollLeft = t.scrollLeft
+      },
       inContext { el =>
         List(
           onKeyDown --> { e => handleKey(el.ref, e, onRun, onSubmit) },
@@ -46,7 +58,7 @@ object CodeEditor:
       }
     )
 
-    div(cls := "editor", gutterEl, area)
+    div(cls := "editor", gutterEl, div(cls := "code-area", highlightEl, area))
 
   private def handleKey(ta: dom.HTMLTextAreaElement, e: dom.KeyboardEvent, onRun: () => Unit, onSubmit: () => Unit): Unit =
     val mod = e.ctrlKey || e.metaKey
