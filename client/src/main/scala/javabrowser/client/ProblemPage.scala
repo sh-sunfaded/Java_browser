@@ -213,7 +213,7 @@ object ProblemPage:
     val editorMarks: Signal[EditorMarks] = freshCheck.combineWith(breakpoints.signal, debug.signal).map { (r, bps, dbg) =>
       val errors = r.toList.flatMap(_.diagnostics).collect {
         case x if x.kind != "note" && x.line > 0 && x.start >= 0 =>
-          EditorMarks.Range(x.start.toInt, x.end.toInt, x.line.toInt, x.message, x.kind == "warning")
+          EditorMarks.Range(x.start.toInt, x.end.toInt, x.line.toInt, x.message, x.kind)
       }
       val current = dbg.collect { case DebugUi.Active(s, _, _, _) if s.status == "paused" && s.line > 0 => s.line }
       EditorMarks(errors, bps, current)
@@ -349,7 +349,7 @@ object ProblemPage:
               case (Some((snap, r)), c) => checkSummary(r, stale = snap != c, jumpBus)
             },
             span(cls := "spacer"),
-            span(cls := "check-help", "行番号をクリック: ブレークポイント")
+            span(cls := "check-help", "F2: 次の指摘 / 行番号クリック: ブレークポイント")
           ),
           // 実行欄
           div(
@@ -580,25 +580,28 @@ object ProblemPage:
   /** コンパイルエラー: 該当行の抜粋とヒント */
   /** 入力中のエラー検査の結果を 1 行で表示する */
   private def checkSummary(r: CompileResult, stale: Boolean, jumpBus: EventBus[Long]): HtmlElement =
-    val errors   = r.diagnostics.filter(d => d.kind == "error" && d.line > 0)
-    val warnings = r.diagnostics.filter(d => d.kind == "warning" && d.line > 0)
+    def of(kind: String) = r.diagnostics.filter(d => d.kind == kind && d.line > 0)
+    val errors      = of("error")
+    val warnings    = of("warning")
+    val inspections = of("inspection")
     div(
       cls := "check-result",
       cls("stale") := stale,
-      if errors.isEmpty && warnings.isEmpty then span(cls := "check-ok", "✓ コンパイルエラーはありません")
-      else
-        val first = errors.headOption.orElse(warnings.headOption).get
-        List(
-          if errors.nonEmpty then span(cls := "check-err", s"✕ エラー ${errors.size} 件")
-          else span(cls := "check-warn", s"⚠ 警告 ${warnings.size} 件"),
-          button(
-            cls := "check-first",
-            title := "クリックでその行へ移動",
-            s"${first.line} 行目: ${first.message.linesIterator.nextOption().getOrElse("")}",
-            onClick --> { _ => jumpBus.emit(first.line) }
-          ),
-          Hints.compile(first.message).map(h => span(cls := "check-hint", s"ヒント: $h")).getOrElse(emptyNode)
-        )
+      (errors ++ warnings ++ inspections).headOption match
+        case None => span(cls := "check-ok", "✓ 問題は見つかりません")
+        case Some(first) =>
+          List(
+            if errors.nonEmpty then span(cls := "check-err", s"✕ エラー ${errors.size} 件") else emptyNode,
+            if warnings.nonEmpty then span(cls := "check-warn", s"⚠ 警告 ${warnings.size} 件") else emptyNode,
+            if inspections.nonEmpty then span(cls := "check-inspect", s"💡 改善のヒント ${inspections.size} 件") else emptyNode,
+            button(
+              cls := "check-first",
+              title := "クリックでその行へ移動 (F2 / Shift+F2 で次 / 前の指摘へ)",
+              s"${first.line} 行目: ${first.message.linesIterator.nextOption().getOrElse("")}",
+              onClick --> { _ => jumpBus.emit(first.line) }
+            ),
+            Hints.compile(first.message).map(h => span(cls := "check-hint", s"ヒント: $h")).getOrElse(emptyNode)
+          )
     )
 
   private def compileView(c: CompileResult, code: String, jumpBus: EventBus[Long]): HtmlElement =

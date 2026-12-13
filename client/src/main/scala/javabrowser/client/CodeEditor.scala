@@ -17,7 +17,18 @@ final case class EditorMarks(
     currentLine: Option[Int] = None        // デバッグで一時停止している行
 )
 object EditorMarks:
-  final case class Range(start: Int, end: Int, line: Int, message: String, warning: Boolean)
+  /** severity: error (エラー) / warning (警告) / inspection (改善のヒント) */
+  final case class Range(start: Int, end: Int, line: Int, message: String, severity: String):
+    def label: String = severity match
+      case "error"   => "エラー"
+      case "warning" => "警告"
+      case _         => "改善のヒント"
+
+  private val SeverityOrder = Map("error" -> 0, "warning" -> 1, "inspection" -> 2)
+
+  /** 行ごとに一番重い指摘 */
+  def worstByLine(errors: List[Range]): Map[Int, Range] =
+    errors.groupBy(_.line).view.mapValues(_.minBy(r => SeverityOrder.getOrElse(r.severity, 3))).toMap
 
 object CodeEditor:
   private val Indent = "    "
@@ -33,16 +44,20 @@ object CodeEditor:
       reveal: EventStream[Int] = EventStream.empty
   ): HtmlElement =
     val lineCount = code.signal.map(c => c.count(_ == '\n') + 1).distinct
+    val localJump = new EventBus[Long]
+    var problems  = List.empty[EditorMarks.Range] // F2 / Shift+F2 の移動先
 
     val gutterEl = div(
       cls := "gutter",
       title := "行番号をクリックすると、ブレークポイント (デバッグで止める行) を付け外しできます",
       children <-- lineCount.combineWith(errorLines, marks).map { (count, errs, m) =>
-        val messages = m.errors.groupBy(_.line).view.mapValues(_.map(_.message).mkString("\n")).toMap
+        val messages = m.errors.groupBy(_.line).view.mapValues(_.map(r => s"${r.label}: ${r.message}").mkString("\n")).toMap
+        val worst    = EditorMarks.worstByLine(m.errors)
         (1 to count).toList.map { i =>
           div(
             cls := "ln",
-            cls("ln-error") := errs.contains(i.toLong) || m.errors.exists(r => r.line == i && !r.warning),
+            cls("ln-error") := errs.contains(i.toLong) || worst.get(i).exists(_.severity == "error"),
+            cls("ln-warn") := !errs.contains(i.toLong) && worst.get(i).exists(_.severity != "error"),
             cls("ln-bp") := m.breakpoints.contains(i),
             cls("ln-current") := m.currentLine.contains(i),
             messages.get(i).map(msg => title := msg),
@@ -97,14 +112,36 @@ object CodeEditor:
       },
       inContext { el =>
         List(
-          onKeyDown --> { e => handleKey(el.ref, e, onRun, onSubmit) },
-          jumpTo --> { line => goToLine(el.ref, line) },
+          marks --> { m => problems = m.errors },
+          onKeyDown --> { e =>
+            if e.key == "F2" then
+              e.preventDefault()
+              nextProblem(el.ref, problems, backward = e.shiftKey).foreach(l => goToLine(el.ref, l))
+            else handleKey(el.ref, e, onRun, onSubmit)
+          },
+          EventStream.merge(jumpTo, localJump.events) --> { line => goToLine(el.ref, line) },
           reveal --> { line => revealLine(el.ref, line) }
         )
       }
     )
 
-    div(cls := "editor", gutterEl, div(cls := "code-area", bandsEl, underlineEl, highlightEl, area))
+    div(
+      cls := "editor",
+      gutterEl,
+      div(cls := "code-area", bandsEl, underlineEl, highlightEl, area),
+      ErrorStripe(marks, lineCount, line => localJump.emit(line.toLong))
+    )
+
+  /** カーソル位置から次 (前) の指摘がある行。エラーがあればエラーだけを巡回する */
+  private def nextProblem(ta: dom.HTMLTextAreaElement, errors: List[EditorMarks.Range], backward: Boolean): Option[Int] =
+    val targets =
+      val errs = errors.filter(_.severity == "error")
+      (if errs.nonEmpty then errs else errors).map(_.line).distinct.sorted
+    if targets.isEmpty then None
+    else
+      val caretLine = ta.value.substring(0, ta.selectionStart).count(_ == '\n') + 1
+      if backward then targets.reverse.find(_ < caretLine).orElse(targets.lastOption)
+      else targets.find(_ > caretLine).orElse(targets.headOption)
 
   private def band(line: Int, kind: String): HtmlElement =
     div(cls := s"band $kind", top := s"calc(10px + ${line - 1} * var(--lh))")
@@ -121,14 +158,18 @@ object CodeEditor:
         else if s0 < n && src.charAt(s0) != '\n' then (s0, s0 + 1)
         else if s0 > 0 then (s0 - 1, s0)
         else (0, 0)
-      Option.when(e > s)((s, e, r.warning))
+      Option.when(e > s)((s, e, r.severity))
     }.sortBy(_._1)
     val sb  = new StringBuilder
     var pos = 0
-    for (s, e, warning) <- ranges if e > pos do
+    for (s, e, severity) <- ranges if e > pos do
       val from = s.max(pos)
       escapeTo(sb, src.substring(pos, from))
-      sb.append(if warning then "<span class=\"ul-warn\">" else "<span class=\"ul-error\">")
+      sb.append(severity match
+        case "error"   => "<span class=\"ul-error\">"
+        case "warning" => "<span class=\"ul-warn\">"
+        case _         => "<span class=\"ul-inspect\">"
+      )
       escapeTo(sb, src.substring(from, e))
       sb.append("</span>")
       pos = e
