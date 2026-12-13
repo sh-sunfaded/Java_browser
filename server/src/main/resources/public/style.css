@@ -549,3 +549,43 @@ label.inline select, .stdin, .args { border-radius: 0; border: 1px solid var(--e
   .spinner, .result-banner .result-big::before, .result-banner .result-big::after { animation: none; }
   .bar-fill, .btn { transition: none; }
 }
+
+/* ---------------------------------------------------------------- エディタの色分け
+   textarea の文字は透明にし、背面の <pre class="code-highlight"> に色付きで同じ文字を描く。
+   文字幅がずれないよう、太字・斜体は使わず色だけで区別する。 */
+.editor {
+  --tk-text: var(--chalk);
+  --tk-keyword: #ff7ab8;     /* public class if return … */
+  --tk-type: #7efff5;        /* int String Scanner … */
+  --tk-method: #8fb8ff;      /* println( nextInt( … */
+  --tk-string: #ffc078;      /* "文字列" 'c' */
+  --tk-number: #d4a6ff;      /* 123 3.14 */
+  --tk-literal: #d4a6ff;     /* true false null */
+  --tk-annotation: #fcee0a;  /* @Override */
+  --tk-comment: #8a80c2;     /* // コメント */
+}
+.code-area { position: relative; flex: 1; min-width: 0; display: flex; }
+.code-highlight,
+.theme-dark .code-input, .theme-light .code-input {
+  margin: 0; padding: 10px 14px; border: 0;
+  font-family: var(--font-code); font-size: var(--fs); line-height: var(--lh);
+  font-weight: 400; letter-spacing: 0; tab-size: 4; white-space: pre; word-break: normal; overflow-wrap: normal;
+}
+.code-highlight {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--tk-text);
+}
+.theme-dark .code-input, .theme-light .code-input {
+  position: relative; z-index: 1; background: transparent;
+  color: transparent; -webkit-text-fill-color: transparent; caret-color: var(--marker);
+}
+.theme-dark .code-input::selection, .theme-light .code-input::selection {
+  background: rgba(126, 255, 245, 0.28); color: transparent; -webkit-text-fill-color: transparent;
+}
+.tk-keyword { color: var(--tk-keyword); }
+.tk-type { color: var(--tk-type); }
+.tk-method { color: var(--tk-method); }
+.tk-string { color: var(--tk-string); }
+.tk-number { color: var(--tk-number); }
+.tk-literal { color: var(--tk-literal); }
+.tk-annotation { color: var(--tk-annotation); }
+.tk-comment { color: var(--tk-comment); }
