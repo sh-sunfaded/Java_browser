@@ -685,3 +685,31 @@ label.inline select, .stdin, .args { border-radius: 0; border: 1px solid var(--e
   .debug-col + .debug-col { border-left: 0; border-top: 1px dashed var(--rule); }
   .check-help { display: none; }
 }
+
+/* ---------------------------------------------------------------- エラーストライプ (コードインスペクション) */
+.error-stripe {
+  flex: none; width: 16px; display: flex; flex-direction: column; align-items: stretch;
+  background: var(--board-dark); border-left: 1px solid var(--rule);
+}
+.stripe-status {
+  flex: none; height: 16px; margin: 3px 1px 4px; padding: 0; cursor: pointer;
+  font: 700 10px/14px var(--font-code); text-align: center;
+  border: 1px solid currentColor; background: transparent; border-radius: 0;
+}
+.stripe-status.ss-ok { color: var(--green); }
+.stripe-status.ss-error { color: var(--paper); background: var(--red); border-color: var(--red); box-shadow: 0 0 6px var(--red); }
+.stripe-status.ss-warning { color: var(--paper); background: var(--marker); border-color: var(--marker); }
+.stripe-status.ss-inspection { color: var(--paper); background: var(--cyan); border-color: var(--cyan); }
+.stripe-track { position: relative; flex: 1; margin: 0 0 8px; }
+.stripe-mark { position: absolute; left: 2px; right: 2px; height: 4px; cursor: pointer; }
+.stripe-mark:hover { transform: scaleY(1.8); }
+.sm-error { background: var(--red); box-shadow: 0 0 4px var(--red); z-index: 3; }
+.sm-warning { background: var(--marker); z-index: 2; }
+.sm-inspection { background: var(--cyan); opacity: 0.85; z-index: 1; }
+.sm-bp { left: 1px; right: auto; width: 4px; height: 4px; border-radius: 50%; background: var(--red); opacity: 0.8; }
+.sm-current { height: 2px; left: 0; right: 0; background: var(--marker); box-shadow: 0 0 6px var(--marker); z-index: 4; }
+
+/* 改善のヒントの下線・行番号・まとめ */
+.ul-inspect { text-decoration-line: underline; text-decoration-style: dotted; text-decoration-color: var(--cyan); text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-skip-ink: none; }
+.gutter .ln-warn { color: var(--marker); }
+.check-inspect { color: var(--cyan-light); font-weight: 700; white-space: nowrap; }

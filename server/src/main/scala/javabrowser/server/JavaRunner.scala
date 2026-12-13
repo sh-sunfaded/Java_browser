@@ -31,6 +31,7 @@ final class JavaRunner(config: RunnerConfig = RunnerConfig()):
   private val compiler = Option(ToolProvider.getSystemJavaCompiler)
     .getOrElse(throw new IllegalStateException("Java コンパイラが見つかりません。JRE ではなく JDK で起動してください。"))
 
+  private val inspector = new CodeInspector(compiler, config.release)
   private val javaBin  = Path.of(System.getProperty("java.home"), "bin", "java").toString
   private val permits  = new Semaphore(config.maxParallel, true)
   private val PackageR = """(?m)^\s*package\s+([\w.]+)\s*;""".r
@@ -41,9 +42,9 @@ final class JavaRunner(config: RunnerConfig = RunnerConfig()):
     try body(result, compiled)
     finally deleteRecursively(workDir)
 
-  /** 入力中のエラー検査: コンパイルだけ行う */
+  /** 入力中の検査 (コードインスペクション): 解析だけ行い、エラー・警告・改善のヒントを返す */
   def check(code: String): CompileResult =
-    withCompiled(code)((result, _) => result)
+    inspector.inspect(code)
 
   /** コンパイルし、作業ディレクトリを残したまま返す (デバッグ用。後で `cleanup` を呼ぶこと) */
   def compileKeep(code: String, debugInfo: Boolean): (CompileResult, Option[Compiled], Path) =
