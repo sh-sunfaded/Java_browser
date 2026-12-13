@@ -77,6 +77,7 @@ sbt "server/run --port 9000 --problems problems"
 problems/
   ch03/                     章 (ch + 2 桁の章番号)
     chapter.md              front matter: title (章名) / notes (参照する教材ノート)
+                            任意で label (見出し。既定は「第3章」) / prefix (問題番号の前置き。既定は「3」)
     02-arithmetic/          問題 (2 桁の番号-英数字の名前)。ID は ch03-02-arithmetic
       problem.md            front matter: title / level (1〜3) / reference + 問題文 (Markdown)
       Main.java             エディタの初期コード (コンパイルできる状態にしておく)
@@ -99,6 +100,7 @@ sbt server/test
 
 | 章 | 問題 |
 | --- | --- |
+| 試験対策 12/15 プログラム演習 予想問題 | 支払い方法 (インタフェースとポリモーフィズム) / パーティー (抽象クラスとオーバーライド) / 銀行口座 (例外処理) / 宅配便の受付 (総合問題) |
 | 第2章 オブジェクト指向 | クラスとインスタンス / カプセル化 (銀行口座) / インタフェースとポリモーフィズム |
 | 第3章 Java基礎 | はじめてのプログラム / 算術演算子 / 整数リテラルと基数 / String と StringBuilder |
 | 第4章 Javaアルゴリズム | FizzBuzz / switch 文で成績判定 / 九九の表 / while 文と continue / ラベル付き continue で素数 |

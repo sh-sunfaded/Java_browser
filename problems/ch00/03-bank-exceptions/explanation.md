@@ -1,0 +1,5 @@
+- **チェック例外と非チェック例外**: `Exception` を継承した `InsufficientBalanceException` はチェック例外なので、投げるメソッドに `throws` を書き、呼び出し側で `catch` (または `throws`) しないとコンパイルエラーになります。`IllegalArgumentException` は `RuntimeException` のサブクラス (非チェック例外) なので `throws` は不要です。
+- **catch の順番**: `NumberFormatException` は `IllegalArgumentException` の **サブクラス** です。親クラスの `catch` を先に書くと、後ろの子クラスの `catch` には絶対に到達しないため **コンパイルエラー** になります。必ず子クラス → 親クラスの順に書きます。
+- **マルチキャッチ** `catch (A | B e)` には、継承関係にある例外同士を並べられません (`NumberFormatException | IllegalArgumentException` はコンパイルエラー)。
+- **finally** は例外が起きても起きなくても必ず実行されます。件数の数え漏れがないので、後片付けや集計に向いています。
+- `e.getMessage()` は、コンストラクタで `super(message)` に渡したメッセージを返します。

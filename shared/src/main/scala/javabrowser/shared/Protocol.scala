@@ -5,6 +5,8 @@ import upickle.default.{ReadWriter, macroRW}
 /** 章 (問題一覧のグループ) */
 final case class ChapterInfo(
     number: Int,
+    label: String,  // 見出しの章番号 (例: "第3章", "試験対策")
+    prefix: String, // 問題番号の前置き (例: "3" → 3-1, 3-2 …)
     title: String,
     notes: String, // 参考にした教材ノートのファイル名
     problems: List[ProblemSummary]
@@ -36,7 +38,9 @@ object TestCase:
 final case class ProblemDetail(
     id: String,
     chapter: Int,
+    chapterLabel: String, // 例: "第3章"
     chapterTitle: String,
+    number: String, // 表示用の問題番号 (例: "3-2")
     title: String,
     level: Int,
     reference: String,   // 教材ノートの参照節 (例: "3-16. 算術演算子")
