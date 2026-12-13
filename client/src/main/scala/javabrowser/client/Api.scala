@@ -18,6 +18,12 @@ object Api:
   def submit(req: SubmitRequest): Future[SubmitResponse] =
     post[SubmitRequest, SubmitResponse]("/api/submit", req)
 
+  def check(code: String): Future[CompileResult] = post[CheckRequest, CompileResult]("/api/check", CheckRequest(code))
+  def debugStart(req: DebugStartRequest): Future[DebugState] =
+    post[DebugStartRequest, DebugState]("/api/debug/start", req)
+  def debugCommand(sessionId: String, cmd: DebugCommand): Future[DebugState] =
+    post[DebugCommand, DebugState](s"/api/debug/${enc(sessionId)}", cmd)
+
   private def enc(s: String): String = js.URIUtils.encodeURIComponent(s)
 
   private def get[A: ReadWriter](url: String): Future[A] =

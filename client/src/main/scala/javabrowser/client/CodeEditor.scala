@@ -10,6 +10,15 @@ import org.scalajs.dom
   *   - `}`: 空白だけの行なら字下げを 1 段戻す
   *   - Ctrl(⌘)+Enter: 実行 / Ctrl(⌘)+Shift+Enter: 提出
   */
+/** エディタに重ねて表示する印 */
+final case class EditorMarks(
+    errors: List[EditorMarks.Range] = Nil, // 入力中のエラー検査で見つかった箇所 (波線)
+    breakpoints: Set[Int] = Set.empty,     // ブレークポイントの行
+    currentLine: Option[Int] = None        // デバッグで一時停止している行
+)
+object EditorMarks:
+  final case class Range(start: Int, end: Int, line: Int, message: String, warning: Boolean)
+
 object CodeEditor:
   private val Indent = "    "
 
@@ -18,17 +27,51 @@ object CodeEditor:
       errorLines: Signal[Set[Long]],
       jumpTo: EventStream[Long],
       onRun: () => Unit,
-      onSubmit: () => Unit
+      onSubmit: () => Unit,
+      marks: Signal[EditorMarks] = Val(EditorMarks()),
+      onToggleBreakpoint: Int => Unit = _ => (),
+      reveal: EventStream[Int] = EventStream.empty
   ): HtmlElement =
+    val lineCount = code.signal.map(c => c.count(_ == '\n') + 1).distinct
+
     val gutterEl = div(
       cls := "gutter",
-      children <-- code.signal
-        .map(c => c.count(_ == '\n') + 1)
-        .distinct
-        .combineWith(errorLines)
-        .map { (count, errs) =>
-          (1 to count).toList.map(i => div(cls := "ln", cls("ln-error") := errs.contains(i.toLong), i.toString))
+      title := "行番号をクリックすると、ブレークポイント (デバッグで止める行) を付け外しできます",
+      children <-- lineCount.combineWith(errorLines, marks).map { (count, errs, m) =>
+        val messages = m.errors.groupBy(_.line).view.mapValues(_.map(_.message).mkString("\n")).toMap
+        (1 to count).toList.map { i =>
+          div(
+            cls := "ln",
+            cls("ln-error") := errs.contains(i.toLong) || m.errors.exists(r => r.line == i && !r.warning),
+            cls("ln-bp") := m.breakpoints.contains(i),
+            cls("ln-current") := m.currentLine.contains(i),
+            messages.get(i).map(msg => title := msg),
+            onClick --> { _ => onToggleBreakpoint(i) },
+            i.toString
+          )
         }
+      }
+    )
+
+    // 行全体の帯 (一時停止中の行・ブレークポイントの行)
+    val bandsInner = div(
+      cls := "line-bands-inner",
+      height <-- lineCount.map(n => s"calc(${n} * var(--lh) + 20px)"),
+      children <-- marks.map { m =>
+        val bp  = m.breakpoints.toList.sorted.map(l => band(l, "band-bp"))
+        val cur = m.currentLine.toList.map(l => band(l, "band-current"))
+        bp ++ cur
+      }
+    )
+    val bandsEl = div(cls := "line-bands", aria.hidden := true, bandsInner)
+
+    // エラー箇所の波線 (文字は透明で、下線だけ見える)
+    val underlineEl = pre(
+      cls := "code-underline",
+      aria.hidden := true,
+      inContext { el =>
+        code.signal.combineWith(marks.map(_.errors)) --> { (c, errs) => el.ref.innerHTML = underlineHtml(c, errs) }
+      }
     )
 
     // 色分け表示: 文字色を透明にした textarea の背面に、同じ位置で色付きの <pre> を重ねる
@@ -47,18 +90,67 @@ object CodeEditor:
       onScroll --> { e =>
         val t = e.target.asInstanceOf[dom.HTMLElement]
         gutterEl.ref.scrollTop = t.scrollTop
-        highlightEl.ref.scrollTop = t.scrollTop
-        highlightEl.ref.scrollLeft = t.scrollLeft
+        List(highlightEl.ref, underlineEl.ref, bandsEl.ref).foreach { layer =>
+          layer.scrollTop = t.scrollTop
+          layer.scrollLeft = t.scrollLeft
+        }
       },
       inContext { el =>
         List(
           onKeyDown --> { e => handleKey(el.ref, e, onRun, onSubmit) },
-          jumpTo --> { line => goToLine(el.ref, line) }
+          jumpTo --> { line => goToLine(el.ref, line) },
+          reveal --> { line => revealLine(el.ref, line) }
         )
       }
     )
 
-    div(cls := "editor", gutterEl, div(cls := "code-area", highlightEl, area))
+    div(cls := "editor", gutterEl, div(cls := "code-area", bandsEl, underlineEl, highlightEl, area))
+
+  private def band(line: Int, kind: String): HtmlElement =
+    div(cls := s"band $kind", top := s"calc(10px + ${line - 1} * var(--lh))")
+
+  /** エラー範囲を波線の span で囲んだ HTML (文字そのものは CSS で透明にする) */
+  private def underlineHtml(src: String, errors: List[EditorMarks.Range]): String =
+    val n = src.length
+    // 範囲が空のとき (例: 「; がありません」) は前の 1 文字に付ける
+    val ranges = errors.flatMap { r =>
+      val s0 = r.start.max(0).min(n)
+      val e0 = r.end.max(s0).min(n)
+      val (s, e) =
+        if e0 > s0 && !src.substring(s0, e0).forall(_ == '\n') then (s0, e0)
+        else if s0 < n && src.charAt(s0) != '\n' then (s0, s0 + 1)
+        else if s0 > 0 then (s0 - 1, s0)
+        else (0, 0)
+      Option.when(e > s)((s, e, r.warning))
+    }.sortBy(_._1)
+    val sb  = new StringBuilder
+    var pos = 0
+    for (s, e, warning) <- ranges if e > pos do
+      val from = s.max(pos)
+      escapeTo(sb, src.substring(pos, from))
+      sb.append(if warning then "<span class=\"ul-warn\">" else "<span class=\"ul-error\">")
+      escapeTo(sb, src.substring(from, e))
+      sb.append("</span>")
+      pos = e
+    escapeTo(sb, src.substring(pos))
+    sb.append(' ')
+    sb.toString
+
+  private def escapeTo(sb: StringBuilder, s: String): Unit =
+    s.foreach {
+      case '<' => sb.append("&lt;")
+      case '>' => sb.append("&gt;")
+      case '&' => sb.append("&amp;")
+      case c   => sb.append(c)
+    }
+
+  /** 行が見えていなければ、見える位置までスクロールする (選択は変えない) */
+  private def revealLine(ta: dom.HTMLTextAreaElement, line: Int): Unit =
+    val lines      = ta.value.count(_ == '\n') + 1
+    val lineHeight = (ta.scrollHeight - 20).toDouble / lines
+    val y          = 10 + (line - 1) * lineHeight
+    if y < ta.scrollTop || y + lineHeight > ta.scrollTop + ta.clientHeight then
+      ta.scrollTop = (y - ta.clientHeight / 3).max(0)
 
   private def handleKey(ta: dom.HTMLTextAreaElement, e: dom.KeyboardEvent, onRun: () => Unit, onSubmit: () => Unit): Unit =
     val mod = e.ctrlKey || e.metaKey

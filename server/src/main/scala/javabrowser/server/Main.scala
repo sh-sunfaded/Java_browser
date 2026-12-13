@@ -14,12 +14,14 @@ object Main:
     val host        = "127.0.0.1" // 任意のコードを実行するため、外部には公開しない
 
     val repo   = ProblemRepository.load(problemsDir)
-    val grader = new Grader(new JavaRunner())
+    val runner   = new JavaRunner()
+    val grader   = new Grader(runner)
+    val debugger = new Debugger(runner)
 
     val server = HttpServer.create(new InetSocketAddress(host, port), 0)
-    server.createContext("/api/", new HttpApi(repo, grader))
+    server.createContext("/api/", new HttpApi(repo, grader, runner, debugger))
     server.createContext("/", new StaticFiles)
-    server.setExecutor(Executors.newFixedThreadPool(8))
+    server.setExecutor(Executors.newFixedThreadPool(16))
     server.start()
 
     println(s"問題を ${repo.problems.size} 問読み込みました (${problemsDir.toAbsolutePath.normalize})")

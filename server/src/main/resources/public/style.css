@@ -589,3 +589,99 @@ label.inline select, .stdin, .args { border-radius: 0; border: 1px solid var(--e
 .tk-literal { color: var(--tk-literal); }
 .tk-annotation { color: var(--tk-annotation); }
 .tk-comment { color: var(--tk-comment); }
+
+/* ---------------------------------------------------------------- 入力中のエラー検査・デバッガ */
+
+/* 行番号: クリックでブレークポイント */
+.gutter .ln { position: relative; cursor: pointer; }
+.gutter .ln:hover { background: var(--marker-soft); color: var(--ink); }
+.gutter .ln-bp::before {
+  content: ""; position: absolute; left: 6px; top: 50%; width: 9px; height: 9px; margin-top: -5px;
+  border-radius: 50%; background: var(--red); box-shadow: 0 0 6px var(--red);
+}
+.gutter .ln-current { background: var(--marker); color: var(--paper); font-weight: 700; }
+.gutter .ln-current::after { content: "▶"; position: absolute; right: 1px; font-size: 0.6em; }
+
+/* 行全体の帯 (エディタの文字の背面) */
+.line-bands { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.line-bands-inner { position: relative; }
+.band { position: absolute; left: 0; right: 0; height: var(--lh); }
+.band-bp { background: rgba(255, 77, 141, 0.13); }
+.band-current { background: rgba(252, 238, 10, 0.17); box-shadow: inset 3px 0 0 var(--marker); }
+
+/* エラー箇所の波線 */
+.code-underline {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: transparent;
+  margin: 0; padding: 10px 14px; border: 0;
+  font-family: var(--font-code); font-size: var(--fs); line-height: var(--lh);
+  font-weight: 400; letter-spacing: 0; tab-size: 4; white-space: pre; word-break: normal; overflow-wrap: normal;
+}
+.ul-error, .ul-warn { text-decoration-line: underline; text-decoration-style: wavy; text-decoration-skip-ink: none; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.ul-error { text-decoration-color: var(--red); background: rgba(255, 77, 141, 0.14); }
+.ul-warn { text-decoration-color: var(--marker); }
+
+/* エディタの下の 1 行 */
+.check-bar { display: flex; align-items: center; gap: 10px; flex: none; font-size: 13px; min-height: 26px; margin-top: -4px; }
+.check-result { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.check-result.stale { opacity: 0.55; }
+.check-ok { color: var(--green); }
+.check-err { color: var(--red); font-weight: 700; white-space: nowrap; }
+.check-warn { color: var(--marker); font-weight: 700; white-space: nowrap; }
+.check-first {
+  font: inherit; color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer;
+  text-decoration: underline dotted var(--ink-faint); text-underline-offset: 3px; text-align: left;
+}
+.check-first:hover { color: var(--cyan-light); }
+.check-hint { color: var(--ink-soft); }
+.check-pending, .check-help { color: var(--ink-faint); white-space: nowrap; }
+
+/* デバッグ開始ボタン */
+.btn.debug { border-color: var(--marker); color: var(--marker); box-shadow: 0 0 0 1px var(--paper), 0 0 12px rgba(252, 238, 10, 0.3); }
+.btn.debug:hover { background: var(--marker); color: var(--paper); }
+
+/* デバッグパネル (実行欄と入れ替わる) */
+.run-panel.debugging { flex-basis: 46%; border-color: var(--marker); box-shadow: 0 0 0 1px var(--paper), 0 0 18px rgba(252, 238, 10, 0.25); }
+.run-normal, .debug-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.debug-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; padding: 6px 10px; border-bottom: 2px solid var(--marker); }
+.debug-title { color: var(--marker); font-weight: 700; margin-right: 6px; letter-spacing: 0.06em; }
+.btn.dbg-btn { font-size: 13px; padding: 3px 8px; display: inline-flex; align-items: center; gap: 5px; }
+.btn.dbg-icon { min-width: 30px; justify-content: center; }
+.btn.dbg-btn kbd { font-size: 10px; padding: 0 3px; border-color: currentColor; background: transparent; color: inherit; }
+.btn.dbg-stop { border-color: var(--red); color: var(--red); box-shadow: none; }
+.btn.dbg-stop:hover:not(:disabled) { background: var(--red); color: var(--paper); }
+.debug-status { flex: none; padding: 6px 12px 0; font-size: 13px; }
+.debug-status .running { padding: 0; }
+.dbg-state { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.dbg-paused strong { color: var(--marker); }
+.dbg-ended strong { color: var(--ink-soft); }
+.dbg-reason { color: var(--cyan-light); }
+.debug-panel > .tip, .debug-panel > .error-box, .debug-compile { margin: 6px 12px 0; flex: none; max-height: 40%; overflow: auto; }
+.debug-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 5fr 3fr 4fr; }
+.debug-col { padding: 8px 12px; overflow: auto; min-height: 0; }
+.debug-col + .debug-col { border-left: 1px dashed var(--rule); }
+
+.var-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.var-table th { text-align: left; font-size: 11px; color: var(--ink-faint); font-weight: 400; padding: 2px 6px; border-bottom: 1px solid var(--rule); }
+.var-table td { padding: 3px 6px; border-bottom: 1px solid var(--rule); vertical-align: top; font-family: var(--font-code); }
+.var-name { color: var(--ink); white-space: nowrap; }
+.var-type { color: var(--tk-type, var(--cyan-light)); white-space: nowrap; font-size: 12px; }
+.var-value { color: var(--chalk); word-break: break-all; }
+.var-changed td { background: rgba(252, 238, 10, 0.12); }
+.var-changed .var-value { color: var(--marker); }
+.var-changed .var-name::after { content: " ●"; color: var(--marker); font-size: 9px; vertical-align: 2px; }
+
+.frame-list { list-style: none; margin: 0; padding: 0; }
+.frame {
+  display: flex; justify-content: space-between; gap: 8px; width: 100%; cursor: pointer; text-align: left;
+  font-family: var(--font-code); font-size: 13px; color: var(--ink-soft);
+  background: none; border: 0; border-left: 3px solid transparent; padding: 3px 6px;
+}
+.frame:hover { background: var(--marker-soft); color: var(--ink); }
+.frame.selected { border-left-color: var(--marker); color: var(--ink); background: var(--raised); }
+.frame-line { color: var(--ink-faint); white-space: nowrap; }
+
+@media (max-width: 1000px) {
+  .debug-body { grid-template-columns: 1fr; }
+  .debug-col + .debug-col { border-left: 0; border-top: 1px dashed var(--rule); }
+  .check-help { display: none; }
+}
