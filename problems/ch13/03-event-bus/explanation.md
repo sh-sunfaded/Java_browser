@@ -1,4 +1,4 @@
 - `ModEvent event = new RegisterItemsEvent();` のように、変数の型をインタフェースにすると、`post` 側は具体的なクラスを知らなくても `event.name()` を呼べます。これがポリモーフィズムです。
 - リスナーのリストも `List<ModEventListener>` とインタフェース型で持つので、`addListener` でどんなリスナーでも受け付けられます。
 - 実行時のクラスを調べるには `event instanceof AddCreativeTabEvent` を使います。合致すればその型として安全にキャストできます。
-- 実際の mod では `modBus.addListener(AokoMod::addCreative)` のようにメソッド参照でリスナーを登録し、`@SubscribeEvent` アノテーション付きの static メソッドがイベントを受け取ります。
+- 実際の mod では `modBus.addListener(HoshiMod::addCreative)` のようにメソッド参照でリスナーを登録し、`@SubscribeEvent` アノテーション付きの static メソッドがイベントを受け取ります。

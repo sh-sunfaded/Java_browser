@@ -46,7 +46,7 @@ public class Main {
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
         int n = sc.nextInt();
-        ModRegistry registry = new ModRegistry("aoko_mod");
+        ModRegistry registry = new ModRegistry("hoshi_mod");
         for (int i = 0; i < n; i++) {
             String name = sc.next();
             // TODO: register して「登録: id(name)」を表示する

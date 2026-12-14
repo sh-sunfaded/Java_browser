@@ -12,7 +12,7 @@ interface ModEventListener {
     void onEvent(ModEvent event);
 }
 
-// TODO: AokoModListener / ClientListener
+// TODO: HoshiModListener / ClientListener
 
 class EventBus {
     private final List<ModEventListener> listeners = new ArrayList<>();
@@ -30,7 +30,7 @@ public class Main {
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
         EventBus bus = new EventBus();
-        // TODO: AokoModListener → ClientListener の順に addListener する
+        // TODO: HoshiModListener → ClientListener の順に addListener する
         int n = sc.nextInt();
         for (int i = 0; i < n; i++) {
             String kind = sc.next();

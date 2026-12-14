@@ -20,10 +20,10 @@ interface ModEventListener {
     void onEvent(ModEvent event);
 }
 
-class AokoModListener implements ModEventListener {
+class HoshiModListener implements ModEventListener {
     @Override
     public void onEvent(ModEvent event) {
-        System.out.println("AokoModリスナー: " + event.name());
+        System.out.println("HoshiModリスナー: " + event.name());
     }
 }
 
@@ -56,7 +56,7 @@ public class Main {
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
         EventBus bus = new EventBus();
-        bus.addListener(new AokoModListener());
+        bus.addListener(new HoshiModListener());
         bus.addListener(new ClientListener());
         int n = sc.nextInt();
         for (int i = 0; i < n; i++) {

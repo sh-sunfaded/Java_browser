@@ -8,37 +8,37 @@ class InvalidChargeException extends Exception {
     }
 }
 
-abstract class Mahoujin {
+abstract class Seijin {
     protected final int diameter;
 
-    Mahoujin(int diameter) { this.diameter = diameter; }
+    Seijin(int diameter) { this.diameter = diameter; }
 
     abstract String kind();
 
     String describe() { return kind() + " 直径" + diameter; }
 }
 
-class FloorMahoujin extends Mahoujin {
-    FloorMahoujin(int diameter) { super(diameter); }
+class FloorSeijin extends Seijin {
+    FloorSeijin(int diameter) { super(diameter); }
 
     @Override
-    String kind() { return "床の魔法陣"; }
+    String kind() { return "床の星陣"; }
 }
 
-class TiltedMahoujin extends Mahoujin {
-    TiltedMahoujin(int diameter) { super(diameter); }
+class TiltedSeijin extends Seijin {
+    TiltedSeijin(int diameter) { super(diameter); }
 
     @Override
-    String kind() { return "上空の魔法陣"; }
+    String kind() { return "上空の星陣"; }
 
     @Override
-    String describe() { return kind() + " 直径" + diameter + " (傾き30°)"; }
+    String describe() { return kind() + " 直径" + diameter + " (傾き45°)"; }
 }
 
-class BeamMahoujin extends Mahoujin {
+class BeamSeijin extends Seijin {
     private final int stage;
 
-    BeamMahoujin(int stage) {
+    BeamSeijin(int stage) {
         super(0);
         this.stage = stage;
     }
@@ -51,42 +51,42 @@ class BeamMahoujin extends Mahoujin {
 }
 
 public class Main {
-    static Mahoujin create(String kind, int value) throws InvalidChargeException {
+    static Seijin create(String kind, int value) throws InvalidChargeException {
         switch (kind) {
             case "floor":
-                if (value < 1 || value > 35) {
-                    throw new InvalidChargeException("直径は 1〜35 です (" + value + ")");
+                if (value < 1 || value > 40) {
+                    throw new InvalidChargeException("直径は 1〜40 です (" + value + ")");
                 }
-                return new FloorMahoujin(value);
+                return new FloorSeijin(value);
             case "tilted":
-                if (value < 1 || value > 35) {
-                    throw new InvalidChargeException("直径は 1〜35 です (" + value + ")");
+                if (value < 1 || value > 40) {
+                    throw new InvalidChargeException("直径は 1〜40 です (" + value + ")");
                 }
-                return new TiltedMahoujin(value);
+                return new TiltedSeijin(value);
             case "beam":
                 if (value < 1) {
                     throw new InvalidChargeException("段階は 1 以上です (" + value + ")");
                 }
-                return new BeamMahoujin(value);
+                return new BeamSeijin(value);
             default:
-                throw new InvalidChargeException("不明な魔法陣です: " + kind);
+                throw new InvalidChargeException("不明な星陣です: " + kind);
         }
     }
 
     public static void main(String[] args) {
         Scanner sc = new Scanner(System.in);
-        List<Mahoujin> circles = new ArrayList<>();
+        List<Seijin> circles = new ArrayList<>();
         int floor = 0, tilted = 0, beam = 0;
         while (sc.hasNext()) {
             String kind = sc.next();
             String value = sc.next();
             try {
-                Mahoujin m = create(kind, Integer.parseInt(value));
+                Seijin m = create(kind, Integer.parseInt(value));
                 circles.add(m);
                 System.out.println(m.describe());
-                if (m instanceof FloorMahoujin) {
+                if (m instanceof FloorSeijin) {
                     floor++;
-                } else if (m instanceof TiltedMahoujin) {
+                } else if (m instanceof TiltedSeijin) {
                     tilted++;
                 } else {
                     beam++;
@@ -97,7 +97,7 @@ public class Main {
                 System.out.println("エラー: " + e.getMessage());
             }
         }
-        System.out.println("魔法陣: " + circles.size() + "個");
+        System.out.println("星陣: " + circles.size() + "個");
         System.out.println("床: " + floor + " / 上空: " + tilted + " / ビーム: " + beam);
     }
 }

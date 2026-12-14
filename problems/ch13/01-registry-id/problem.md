@@ -3,15 +3,15 @@ title: レジストリ登録と Mod の ID (ResourceLocation)
 level: 1
 reference: 2-4. クラス / 2-5. インスタンス化 / 6-3. 変数宣言 / 6-8. コンストラクタ
 ---
-Minecraft の Forge mod (aoko_mod) では、登録するオブジェクトに `aoko_mod:aoko_stick` のような **ID (ResourceLocation)** を付けます。
+Minecraft の架空の Forge mod「hoshi_mod」(hoshi_mod) では、登録するオブジェクトに `hoshi_mod:hoshi_wand` のような **ID (ResourceLocation)** を付けます。
 この問題では、そのミニ版を作ります。
 
 ### 1. ResourceLocation クラス
 
 | メンバ | 内容 |
 | --- | --- |
-| `String namespace` | MODID 側 (`aoko_mod`) |
-| `String path` | 登録名 (`aoko_stick` など) |
+| `String namespace` | MODID 側 (`hoshi_mod`) |
+| `String path` | 登録名 (`hoshi_wand` など) |
 | `ResourceLocation(String namespace, String path)` | コンストラクタ |
 | `static ResourceLocation fromNamespaceAndPath(String namespace, String path)` | static ファクトリメソッド |
 | `String toString()` | `namespace + ":" + path` を返す |
@@ -29,8 +29,8 @@ Minecraft の Forge mod (aoko_mod) では、登録するオブジェクトに `a
 | `int count()` | `names.size()` を返す |
 
 ### 3. main
-`ModRegistry` を 1 つ作り (`new ModRegistry("aoko_mod")`)、入力された登録名をすべて `register` して、
-登録ごとに `登録: aoko_mod:aoko_stick` の形式で `id(name)` を出力します。
+`ModRegistry` を 1 つ作り (`new ModRegistry("hoshi_mod")`)、入力された登録名をすべて `register` して、
+登録ごとに `登録: hoshi_mod:hoshi_wand` の形式で `id(name)` を出力します。
 最後に `登録数: ○件 / 累計: ○件` を出力します (`累計` は static 変数 `totalRegistered` の値)。
 
 ## 入力

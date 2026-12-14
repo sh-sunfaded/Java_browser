@@ -7,9 +7,9 @@ class InvalidConfigException extends Exception {
 }
 
 class ModConfig {
-    private int lookRange = 100;
-    private int beamStartTick = 35;
-    private boolean debugItem = true;
+    private int lookRange = 64;
+    private int beamStartTick = 40;
+    private boolean debugItem = false;
 
     void set(String key, String value) throws InvalidConfigException {
         switch (key) {

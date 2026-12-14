@@ -1,4 +1,4 @@
 - `case 5: case 8: ...` のように連ねると、複数の値で同じ処理を書けます (fall-through)。ただし各 `case` の最後には `break` を忘れないこと (忘れると次の case まで実行されます。lint 警告の対象です)。
 - 直径のように「tick から別の値を決める」部分は、内側にもう 1 つ switch 文を書くと見通しがよくなります。
 - `default` は「どの case にも当てはまらないとき」を担当します。35 以上かどうかの判定は `default` の中の `if` で行っています。
-- 実際の mod ではチャージ tick は `getUseDuration - remainingUseDuration` で計算され、1 / 5 / 8 / 13 / 15 tick で魔法陣、35 tick 以降でビームが太くなります。
+- Forge mod ではチャージ tick は `getUseDuration - remainingUseDuration` で計算されます。この問題の設定では 2 / 6 / 10 / 14 / 18 tick で星陣が展開し、40 tick 以降でビームが太くなります。

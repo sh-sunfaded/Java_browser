@@ -3,7 +3,7 @@ title: mod コンフィグの検証 (独自例外と try-catch-finally)
 level: 2
 reference: 8-2. try-catch / 8-4. finally / 8-6. throws / 8-7. 独自例外
 ---
-aoko_mod の設定 (コンフィグ。実際の mod では ForgeConfigSpec で検証される値) を読み込んで検証するプログラムを、
+架空の mod「hoshi_mod」の設定 (コンフィグ。Forge では ForgeConfigSpec で検証される値に相当します) を読み込んで検証するプログラムを、
 例外処理を使って作ってください。
 
 ### 1. 独自のチェック例外
@@ -14,9 +14,9 @@ aoko_mod の設定 (コンフィグ。実際の mod では ForgeConfigSpec で�
 | メソッド | 内容 |
 | --- | --- |
 | `void set(String key, String value) throws InvalidConfigException` | 下の表の検証を行う |
-| `int getLookRange()` | `lookRange` を返す (初期値 100。`AokoStickItem.LOOK_RANGE` に相当) |
-| `int getBeamStartTick()` | `beamStartTick` を返す (初期値 35。`BEAM_GROWTH_START` に相当) |
-| `boolean isDebugItem()` | `debugItem` を返す (初期値 true) |
+| `int getLookRange()` | `lookRange` を返す (初期値 64。`HoshiWandItem.LOOK_RANGE` に相当) |
+| `int getBeamStartTick()` | `beamStartTick` を返す (初期値 40。`BEAM_STAGE_START` に相当) |
+| `boolean isDebugItem()` | `debugItem` を返す (初期値 false) |
 
 `set` の検証:
 

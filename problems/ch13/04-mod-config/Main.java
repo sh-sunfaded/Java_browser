@@ -3,9 +3,9 @@ import java.util.Scanner;
 // TODO: InvalidConfigException を作る
 
 class ModConfig {
-    private int lookRange = 100;
-    private int beamStartTick = 35;
-    private boolean debugItem = true;
+    private int lookRange = 64;
+    private int beamStartTick = 40;
+    private boolean debugItem = false;
 
     // TODO: set を実装する (範囲外は InvalidConfigException、不明なキーも InvalidConfigException)
     void set(String key, String value) {

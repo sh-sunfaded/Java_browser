@@ -4,7 +4,7 @@ level: 2
 reference: 2-7. インタフェースとポリモーフィズム / 7-12. オブジェクト参照型の型変換 / 7-13. オブジェクト参照型のキャスト
 ---
 Forge mod では `modBus.addListener(...)` でイベントリスナーを登録し、イベントを post すると
-登録されたリスナーが順に呼ばれます (aoko_mod の `AokoMod` コンストラクタ参照)。
+登録されたリスナーが順に呼ばれます (hoshi_mod の `HoshiMod` コンストラクタ参照)。
 ミニ版のイベントバスを作ってください。
 
 ### 1. イベント
@@ -20,7 +20,7 @@ Forge mod では `modBus.addListener(...)` でイベントリスナーを登録�
 
 | クラス | `onEvent` の動作 |
 | --- | --- |
-| `AokoModListener` | 常に `AokoModリスナー: <イベント名>` を出力する |
+| `HoshiModListener` | 常に `HoshiModリスナー: <イベント名>` を出力する |
 | `ClientListener` | イベントが `AddCreativeTabEvent` のときだけ `クライアントリスナー: <イベント名>` を出力し、それ以外は `クライアントリスナー: スキップ (<イベント名>)` を出力する (`instanceof` で判定) |
 
 ### 3. EventBus クラス
@@ -32,7 +32,7 @@ Forge mod では `modBus.addListener(...)` でイベントリスナーを登録�
 | `void post(ModEvent e)` | リスナーを登録順に回し、それぞれの `onEvent(e)` を呼ぶ |
 
 ### 4. main
-バスを 1 つ作り、`AokoModListener` → `ClientListener` の順に `addListener` します。
+バスを 1 つ作り、`HoshiModListener` → `ClientListener` の順に `addListener` します。
 入力の種類ごとにイベントを作って `post` してください。イベントを保持する変数の型は `ModEvent` にします。
 
 ## 入力

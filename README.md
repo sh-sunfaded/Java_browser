@@ -1,7 +1,7 @@
 # Java 問題集 (Java_browser)
 
 ブラウザのエディタで Java のコードを書き、**手元の PC の JDK でコンパイル・実行して採点する** 問題集です。
-問題は [java_work](https://github.com/SAK-Game-Development-Department/java_work) の `教材ノート/` (Java Silver SE 11 / SE 17 対策ノート) の章立てに沿って作成したオリジナル問題で、第 2 章〜第 12 章の 38 問と、NeoForge mod「aoko_mod」を題材にした予想問題 5 問 (ch13) を収録しています。
+問題は [java_work](https://github.com/SAK-Game-Development-Department/java_work) の `教材ノート/` (Java Silver SE 11 / SE 17 対策ノート) の章立てに沿って作成したオリジナル問題で、第 2 章〜第 12 章の 38 問と、架空の NeoForge mod「ほしの杖」(hoshi_mod) を題材にした予想問題 5 問 (ch13) を収録しています。
 
 
 ## 必要なもの
@@ -173,7 +173,7 @@ sbt server/test
 | 章 | 問題 |
 | --- | --- |
 | 試験対策 12/15 プログラム演習 予想問題 | 支払い方法 (インタフェースとポリモーフィズム) / パーティー (抽象クラスとオーバーライド) / 銀行口座 (例外処理) / 宅配便の受付 (総合問題) |
-| Forge mod対策 (aoko_mod) | レジストリ登録と mod の ID / 魔法陣の段階展開 (switch 文) / Mod イベントバス / mod コンフィグの検証 / 杖の詠唱シミュレーション (総合問題) |
+| Forge mod対策 (架空の mod「hoshi_mod」) | レジストリ登録と mod の ID / 星陣の段階展開 (switch 文) / Mod イベントバス / mod コンフィグの検証 / 杖の詠唱シミュレーション (総合問題) |
 | 第2章 オブジェクト指向 | クラスとインスタンス / カプセル化 (銀行口座) / インタフェースとポリモーフィズム |
 | 第3章 Java基礎 | はじめてのプログラム / 算術演算子 / 整数リテラルと基数 / String と StringBuilder |
 | 第4章 Javaアルゴリズム | FizzBuzz / switch 文で成績判定 / 九九の表 / while 文と continue / ラベル付き continue で素数 |
