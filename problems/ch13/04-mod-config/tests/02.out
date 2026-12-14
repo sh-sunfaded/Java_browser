@@ -1,0 +1,7 @@
+エラー: look_range は 1〜100 です (0)
+エラー: 値が数値ではありません (abc)
+エラー: debug_item は true か false です (yes)
+エラー: 不明なキーです: unknown
+設定: look_range = 100
+設定: look_range=100 beam_start=35 debug_item=true
+処理件数: 5件

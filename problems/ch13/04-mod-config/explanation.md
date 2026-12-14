@@ -1,0 +1,4 @@
+- チェック例外 (`Exception` を継承し `RuntimeException` でないもの) を投げるメソッドには `throws` が必要で、呼び出し元は try-catch で捕まえるかさらに throws します。
+- 複数の catch を書くときは、サブクラス (`NumberFormatException`) を先に、スーパークラスを後に書きます。逆にするとコンパイルエラーです。
+- `finally` は成功・例外にかかわらず必ず実行されるので、「処理件数を数える」ような後始末に向いています。
+- `Integer.parseInt("abc")` は `NumberFormatException` (実行時例外) を投げます。`set` で catch しない場合、呼び出し元の catch で捕まえられます。

@@ -1,0 +1,4 @@
+- `ResourceLocation.fromNamespaceAndPath(...)` のように、`new` を使わずにインスタンスを作る static メソッドを **ファクトリメソッド** と呼びます。Forge でも `ResourceLocation.fromNamespaceAndPath(MODID, path)` が `AokoMod.id(path)` の中で使われています。
+- `static` 変数 `totalRegistered` はクラスに 1 つだけ存在し、どのインスタンスからも同じものが見えます。インスタンスごとの `names` (インスタンス変数) と混同しないようにしましょう。
+- コンストラクタで `this.names = new ArrayList<>()` と初期化しておくと、`register` でいきなり `names.add` できます (`null` のままだと `NullPointerException` です)。
+- `toString()` をオーバーライドしておくと、`System.out.println(loc)` で `aoko_mod:aoko_stick` の形式で表示できます。

@@ -1,0 +1,5 @@
+設定: look_range = 50
+設定: beam_start = 40
+設定: debug_item = false
+設定: look_range=50 beam_start=40 debug_item=false
+処理件数: 3件
